@@ -134,3 +134,59 @@
   border-radius: 3px;
 }
 
+/* ========================================================================== */
+/* Continuous Animated Walking Elephant Brand Mascot (Right to Left)          */
+/* ========================================================================== */
+.elephant-walking-track {
+  position: fixed;
+  bottom: 8px;
+  left: 0;
+  z-index: 45;
+  pointer-events: none;
+  animation: elephant-walk-right-to-left 22s linear infinite;
+  will-change: transform;
+}
+
+@keyframes elephant-walk-right-to-left {
+  0% {
+    transform: translateX(calc(100vw + 60px));
+  }
+  90% {
+    transform: translateX(-180px);
+  }
+  100% {
+    /* Brief offscreen pause before restarting from the right */
+    transform: translateX(-180px);
+  }
+}
+
+.elephant-walking-bob {
+  animation: elephant-walking-gait 0.75s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+@keyframes elephant-walking-gait {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-3px) rotate(-0.5deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(0.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elephant-walking-track {
+    animation: none;
+    transform: translateX(40px);
+  }
+  .elephant-walking-bob {
+    animation: none;
+  }
+}
+
