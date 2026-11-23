@@ -215,14 +215,26 @@ export default function EditorialShopView({
 
             {/* Auth area */}
             {isSellerLoggedIn && onSwitchToSeller ? (
-              <button
-                type="button"
-                onClick={onSwitchToSeller}
-                className="px-3.5 py-1.5 rounded-full bg-[#2E2C22] hover:bg-[#1C1A14] text-white text-xs font-bold flex items-center gap-1.5 transition shadow cursor-pointer"
-              >
-                <Store className="w-3.5 h-3.5 text-[#E3B778]" />
-                <span>{buyerT.sellerStudio}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onSwitchToSeller}
+                  className="px-3.5 py-1.5 rounded-full bg-[#2E2C22] hover:bg-[#1C1A14] text-white text-xs font-bold flex items-center gap-1.5 transition shadow cursor-pointer"
+                >
+                  <Store className="w-3.5 h-3.5 text-[#E3B778]" />
+                  <span>{buyerT.sellerStudio}</span>
+                </button>
+                {onOpenLogin && (
+                  <button
+                    type="button"
+                    onClick={onOpenLogin}
+                    className="text-xs font-bold text-[#B5532A] hover:underline cursor-pointer uppercase px-2 py-1"
+                    title="Switch Account / Login"
+                  >
+                    {buyerT.login || 'LOGIN'} →
+                  </button>
+                )}
+              </div>
             ) : isBuyerLoggedIn ? (
               <div className="flex items-center gap-2 bg-white/70 border border-[#DECDB3] px-3 py-1 rounded-full shadow-sm">
                 <span className="text-xs font-semibold text-[#7A6752]">

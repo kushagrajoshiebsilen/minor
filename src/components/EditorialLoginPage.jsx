@@ -101,8 +101,19 @@ export default function EditorialLoginPage({
         Displays potter, hanging bells, and elephant on the left, with warm open space on the right.
       */}
       <div
-        className="absolute inset-0 bg-cover bg-left sm:bg-center bg-no-repeat pointer-events-none"
-        style={{ backgroundImage: "url('/login-bg-clean.jpg')" }}
+        className="absolute inset-0 bg-no-repeat pointer-events-none"
+        style={{
+          backgroundImage: "url('/login-bg-clean.jpg')",
+          backgroundColor: '#F4EBD9',
+          backgroundSize: 'cover',
+          backgroundPosition: 'left center',
+        }}
+        aria-hidden="true"
+      />
+      {/* Warm veil so card text is readable over the background */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: 'linear-gradient(to right, transparent 30%, rgba(244,235,217,0.65) 60%, rgba(244,235,217,0.85) 80%)' }}
         aria-hidden="true"
       />
 

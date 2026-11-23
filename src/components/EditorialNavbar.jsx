@@ -9,6 +9,8 @@ export default function EditorialNavbar({
   onOpenLanguage,
   artisanName,
   onOpenLogin,
+  onOpenDashboard,
+  onLogout,
 }) {
   const langMeta = getLanguageMeta(language);
   const t = getTranslations(language);
@@ -56,10 +58,19 @@ export default function EditorialNavbar({
           >
             {t.howItWorks}
           </a>
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className={`transition hover:text-[#B5532A] cursor-pointer ${
+              currentRoute === 'login' ? 'text-[#B5532A] font-semibold' : ''
+            }`}
+          >
+            {t.login}
+          </button>
         </nav>
 
-        {/* Right: Language switcher and Login without harsh white buttons */}
-        <div className="flex items-center gap-4">
+        {/* Right: Language switcher and Login / Profile */}
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onOpenLanguage}
@@ -69,18 +80,36 @@ export default function EditorialNavbar({
             <span className="font-medium">{langMeta.nativeName}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="text-xs font-semibold uppercase tracking-wider text-[#2B3A67] hover:text-[#B5532A] transition cursor-pointer flex items-center gap-1"
-          >
-            {artisanName ? (
-              <span className="truncate max-w-[120px]">{artisanName}</span>
-            ) : (
+          {artisanName ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenDashboard || onOpenLogin}
+                className="text-xs font-semibold uppercase tracking-wider text-[#2B3A67] hover:text-[#B5532A] transition cursor-pointer flex items-center gap-1 bg-white/60 border border-[#2B3A67]/20 px-3 py-1.5 rounded-full"
+                title="Go to Dashboard"
+              >
+                <span className="truncate max-w-[120px]">{artisanName}</span>
+                <ArrowRight className="w-3 h-3 text-[#B5532A]" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="text-xs font-semibold text-[#B5532A] hover:underline cursor-pointer"
+                title="Switch account or open login"
+              >
+                {t.login}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="text-xs font-semibold uppercase tracking-wider text-[#2B3A67] hover:text-[#B5532A] transition cursor-pointer flex items-center gap-1"
+            >
               <span>{t.login}</span>
-            )}
-            <ArrowRight className="w-3 h-3 text-[#B5532A]" />
-          </button>
+              <ArrowRight className="w-3 h-3 text-[#B5532A]" />
+            </button>
+          )}
         </div>
       </div>
     </header>

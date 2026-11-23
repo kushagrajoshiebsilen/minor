@@ -8,7 +8,6 @@ import EditorialLoginPage from './components/EditorialLoginPage';
 import EditorialEnquireModal from './components/EditorialEnquireModal';
 import EditorialLoginModal from './components/EditorialLoginModal';
 import LanguageModal from './components/LanguageModal';
-import ElephantWalkingMascot from './components/ElephantWalkingMascot';
 import { INITIAL_HERITAGE_PRODUCTS } from './data/heritageCatalog';
 
 function readStored(key, fallback) {
@@ -118,17 +117,17 @@ export default function App() {
                 : `Buyer (${phone.slice(-4)})`
               : null
           }
-          onOpenLogin={() => {
-            if (phone) {
-              if (userRole === 'seller') {
-                setCurrentRoute('artisan');
-              } else {
-                setCurrentRoute('shop');
-              }
+          onOpenLogin={() => setCurrentRoute('login')}
+          onOpenDashboard={() => {
+            if (phone && userRole === 'seller') {
+              setCurrentRoute('artisan');
+            } else if (phone && userRole === 'buyer') {
+              setCurrentRoute('shop');
             } else {
               setCurrentRoute('login');
             }
           }}
+          onLogout={handleLogout}
         />
       )}
 
@@ -223,8 +222,6 @@ export default function App() {
         onClose={() => setEnquiryItem(null)}
       />
 
-      {/* Website-Wide Continuous Animated Walking Elephant Brand Mascot */}
-      <ElephantWalkingMascot />
     </div>
   );
 }
