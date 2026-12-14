@@ -114,7 +114,7 @@ export const INITIAL_HERITAGE_PRODUCTS = [
     priceMin: 1600,
     priceMax: 2400,
     price: 1950,
-    image: 'https://images.unsplash.com/photo-1607344645866-009c320c5ab8?auto=format&fit=crop&w=800&h=1000&q=80',
+    image: '/media/atelier/kantha.webp',
     artisanName: 'Ismail Khatri',
     location: 'Ajrakhpur, Gujarat',
     badge: '16-Stage Dye',

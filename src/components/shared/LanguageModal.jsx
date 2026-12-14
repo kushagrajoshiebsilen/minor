@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Globe, Search, Check, X } from 'lucide-react';
-import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 
 export default function LanguageModal({ isOpen, onClose, language, setLanguage }) {
   const [query, setQuery] = useState('');
@@ -57,7 +57,7 @@ export default function LanguageModal({ isOpen, onClose, language, setLanguage }
         </div>
 
         {/* Language Grid */}
-        <div className="p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F6EFE4]/30">
+        <div data-lenis-prevent className="p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F6EFE4]/30">
           {filtered.map((lang) => {
             const active = language === lang.code;
             return (

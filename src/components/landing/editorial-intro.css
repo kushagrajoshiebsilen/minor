@@ -1,0 +1,136 @@
+.scroll-intro {
+  position: relative;
+  z-index: 30;
+  height: 520vh;
+  height: 520svh;
+  pointer-events: none;
+}
+
+.scroll-intro__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+  isolation: isolate;
+  background: #18262d;
+  color: #f7ebd4;
+}
+
+.scroll-intro + .site-shell {
+  margin-top: -100vh;
+  margin-top: -100svh;
+}
+
+.site-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.site-shell:focus {
+  outline: none;
+}
+
+.scroll-intro__video,
+.scroll-intro__shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scroll-intro__video {
+  object-fit: contain;
+  object-position: center;
+}
+
+.scroll-intro__shade {
+  background: linear-gradient(180deg, #101416b8, transparent 24%, transparent 74%, #101416d4);
+}
+
+.scroll-intro__header,
+.scroll-intro__footer {
+  position: absolute;
+  inset-inline: clamp(1rem, 5vw, 5rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.scroll-intro__header {
+  top: max(1.1rem, env(safe-area-inset-top));
+}
+
+.scroll-intro__footer {
+  bottom: max(1.4rem, env(safe-area-inset-bottom));
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.scroll-intro__footer span,
+.scroll-intro__skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.scroll-intro__brand {
+  font-size: clamp(1.4rem, 3vw, 2.25rem);
+  line-height: 1;
+}
+
+.scroll-intro__brand,
+.scroll-intro__footer {
+  transition: opacity 200ms ease;
+}
+
+.scroll-intro__stage--revealing .scroll-intro__brand,
+.scroll-intro__stage--revealing .scroll-intro__footer {
+  opacity: 0;
+}
+
+.scroll-intro__skip {
+  pointer-events: auto;
+  cursor: pointer;
+  min-height: 2.75rem;
+  border: 1px solid #f7ebd47a;
+  border-radius: 2rem;
+  background: #10141680;
+  padding-inline: 0.9rem;
+  font-size: 0.75rem;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.scroll-intro__skip:hover,
+.scroll-intro__skip:focus-visible {
+  background: #101416;
+}
+
+.scroll-intro__skip:focus-visible {
+  outline: 2px solid #f7ebd4;
+  outline-offset: 4px;
+}
+
+.scroll-intro__progress {
+  width: clamp(3.5rem, 18vw, 13rem);
+  height: 1px;
+  background: #f7ebd45c;
+}
+
+.scroll-intro__progress > div {
+  height: 100%;
+  background: #f7ebd4;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+[dir='rtl'] .scroll-intro__progress > div {
+  transform-origin: right;
+}
+
+#how-it-works {
+  scroll-margin-top: 4.5rem;
+}

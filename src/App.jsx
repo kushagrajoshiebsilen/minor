@@ -1,230 +1,201 @@
-import React, { useState, useEffect } from 'react';
-import EditorialIntroSplash from './components/EditorialIntroSplash';
-import EditorialNavbar from './components/EditorialNavbar';
-import EditorialLandingView from './components/EditorialLandingView';
-import EditorialArtisanFlow from './components/EditorialArtisanFlow';
-import EditorialShopView from './components/EditorialShopView';
-import EditorialLoginPage from './components/EditorialLoginPage';
-import EditorialEnquireModal from './components/EditorialEnquireModal';
-import EditorialLoginModal from './components/EditorialLoginModal';
-import LanguageModal from './components/LanguageModal';
-import ElephantWalkingMascot from './components/ElephantWalkingMascot';
+﻿import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLenis } from 'lenis/react';
+import EditorialIntroSplash from './components/landing/EditorialIntroSplash';
+import EditorialLandingView from './components/landing/EditorialLandingView';
+import ElephantWalkingMascot from './components/mascot/ElephantWalkingMascot';
 import { INITIAL_HERITAGE_PRODUCTS } from './data/heritageCatalog';
+import { studioCopy } from './i18n/studio';
+import { getLanguageMeta } from './i18n/languages';
+import { request } from './utils/api';
+import { stopSpeaking } from './utils/speechEngine';
 
-function readStored(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
+const EditorialArtisanFlow = lazy(() => import('./components/studio/EditorialArtisanFlow'));
+const EditorialShopView = lazy(() => import('./components/marketplace/EditorialShopView'));
+const EditorialLoginPage = lazy(() => import('./components/auth/EditorialLoginPage'));
+const EditorialEnquireModal = lazy(() => import('./components/marketplace/EditorialEnquireModal'));
+const routes = { landing: '/', artisan: '/artisan', shop: '/shop', login: '/login', demo: '/demo', demoShop: '/demo/shop' };
+
+function routeFromUrl() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  return Object.keys(routes).find((route) => routes[route] === path) || 'landing';
 }
 
 export default function App() {
-  // Intro splash: show on page load and reload
-  const [showIntro, setShowIntro] = useState(true);
-
-  const handleFinishIntro = () => {
-    setShowIntro(false);
-  };
-
-  // Language across 15 Indian languages
-  const [language, setLanguage] = useState(() => localStorage.getItem('kb_v2_lang') || 'en');
-
-  // Route state: 'landing' (default) | 'artisan' | 'shop' | 'login'
-  const [currentRoute, setCurrentRoute] = useState('landing');
-
-  // Artisan and Buyer Profiles (only treat as logged in if phone is set)
-  const [phone, setPhone] = useState(() => localStorage.getItem('kb_v2_phone') || '');
-  const [userRole, setUserRole] = useState(() => localStorage.getItem('kb_v2_role') || (localStorage.getItem('kb_v2_phone') ? 'seller' : ''));
-  const [artisanProfile, setArtisanProfile] = useState(() =>
-    readStored('kb_v2_karigar', { name: 'Sitadevi Paswan', location: 'Jitwarpur, Bihar' })
-  );
-
-  // Products
-  const [products, setProducts] = useState(() =>
-    readStored('kb_v2_editorial_products', INITIAL_HERITAGE_PRODUCTS)
-  );
-
-  // Modals
-  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [currentRoute, setRoute] = useState(routeFromUrl);
+  const [showIntro, setShowIntro] = useState(() => routeFromUrl() === 'landing');
+  const [language, setLanguage] = useState(() => getLanguageMeta(localStorage.getItem('kb_v2_lang')).code);
+  const [session, setSession] = useState(null);
+  const [demoAccount, setDemoAccount] = useState(null);
+  const [demoError, setDemoError] = useState(false);
+  const openingDemo = useRef(null);
+  const [products, setProducts] = useState(null);
+  const [shopCategory, setShopCategory] = useState('All');
   const [enquiryItem, setEnquiryItem] = useState(null);
+  const [preferredRole, setPreferredRole] = useState('seller');
+  const followUpEnquiry = useRef(null);
+  const siteRef = useRef(null);
+  const previousRoute = useRef(currentRoute);
+  const lenis = useLenis();
+  const user = session?.user;
+  const isDemo = currentRoute === 'demo' || currentRoute === 'demoShop';
+  const inShop = currentRoute === 'shop' || currentRoute === 'demoShop';
+  const t = studioCopy(language);
 
-  // Persist storage
+  useEffect(() => {
+    if (!isDemo || demoAccount || demoError) return;
+    let active = true;
+    openingDemo.current ??= request('/api/demo', { method: 'POST' });
+    openingDemo.current.then(
+      (result) => { if (active) setDemoAccount(result.user); },
+      () => { if (active) setDemoError(true); },
+    );
+    return () => { active = false; };
+  }, [isDemo, demoAccount, demoError]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request('/api/session', { signal: controller.signal }).then(setSession)
+      .catch(() => { if (!controller.signal.aborted) setSession({ user: null, demo: false }); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!inShop || (isDemo && !demoAccount)) return;
+    const controller = new AbortController();
+    request('/api/catalog', { signal: controller.signal }).then((items) => setProducts({ route: currentRoute, items })).catch(() => {});
+    return () => controller.abort();
+  }, [currentRoute, demoAccount, inShop, isDemo]);
+
+  useLayoutEffect(() => {
+    if (previousRoute.current === currentRoute) return;
+    previousRoute.current = currentRoute;
+    if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
+    else window.scrollTo(0, 0);
+  }, [currentRoute, lenis]);
+
+  useEffect(() => {
+    if (!lenis || !enquiryItem) return;
+    lenis.stop();
+    return () => lenis.start();
+  }, [lenis, enquiryItem]);
+
   useEffect(() => {
     localStorage.setItem('kb_v2_lang', language);
+    document.documentElement.lang = getLanguageMeta(language).speechCode;
+    document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
   }, [language]);
 
   useEffect(() => {
-    if (phone) {
-      localStorage.setItem('kb_v2_phone', phone);
-    } else {
-      localStorage.removeItem('kb_v2_phone');
+    function browserNavigation() {
+      const next = routeFromUrl();
+      if (previousRoute.current === next) return;
+      stopSpeaking();
+      setEnquiryItem(null);
+      setShowIntro(false);
+      setRoute(next);
     }
-  }, [phone]);
+    window.addEventListener('popstate', browserNavigation);
+    return () => window.removeEventListener('popstate', browserNavigation);
+  }, []);
 
-  useEffect(() => {
-    if (userRole) {
-      localStorage.setItem('kb_v2_role', userRole);
-    } else {
-      localStorage.removeItem('kb_v2_role');
+  function navigate(route) {
+    if (route === currentRoute) {
+      if (route === 'landing') lenis?.scrollTo(siteRef.current);
+      return;
     }
-  }, [userRole]);
+    stopSpeaking();
+    setShowIntro(false);
+    window.history.pushState(null, '', routes[route]);
+    setRoute(route);
+  }
 
-  useEffect(() => {
-    localStorage.setItem('kb_v2_karigar', JSON.stringify(artisanProfile));
-  }, [artisanProfile]);
+  const closeEnquiry = useCallback(() => setEnquiryItem(null), []);
+  const sellerAvailable = user?.role === 'seller';
+  const artisanRoute = (currentRoute === 'artisan' && sellerAvailable) || (currentRoute === 'demo' && demoAccount);
+  const loginRoute = currentRoute === 'login' || (currentRoute === 'artisan' && session && !sellerAvailable);
 
-  useEffect(() => {
-    localStorage.setItem('kb_v2_editorial_products', JSON.stringify(products));
-  }, [products]);
+  function login(as = 'seller') {
+    setPreferredRole(as);
+    navigate('login');
+  }
 
-  const handleAddProduct = (craft) => {
-    setProducts((prev) => [craft, ...prev]);
-  };
+  function signIn(account) {
+    setSession((old) => ({ ...old, user: account }));
+    if (followUpEnquiry.current) {
+      setEnquiryItem(followUpEnquiry.current);
+      followUpEnquiry.current = null;
+      navigate('shop');
+    } else {
+      navigate(account.role === 'seller' ? 'artisan' : 'shop');
+    }
+  }
 
-  const handleLogout = () => {
-    setPhone('');
-    setUserRole('');
-    localStorage.removeItem('kb_v2_phone');
-    localStorage.removeItem('kb_v2_role');
-    setCurrentRoute('landing');
-  };
+  async function logout() {
+    if (user) {
+      try { await request('/api/logout', { method: 'POST' }); }
+      catch { return; }
+    }
+    setSession((old) => ({ ...old, user: null }));
+    navigate('landing');
+  }
 
-  return (
-    <div
-      className="min-h-screen flex flex-col relative text-[#2B3A67] font-body"
-      dir={language === 'ur' ? 'rtl' : 'ltr'}
-    >
-      {/* Whole website fixed artisan workbench backdrop + warm veil */}
-      <div className="site-backdrop" aria-hidden="true" />
-      <div className="site-veil" aria-hidden="true" />
+  async function exitDemo() {
+    try { await request('/api/demo/logout', { method: 'POST' }); }
+    catch { /* Leaving is available even if the demo expired. */ }
+    finally {
+      openingDemo.current = null;
+      setDemoAccount(null);
+      setDemoError(false);
+      navigate('landing');
+    }
+  }
 
-      {/* Intro Splash: Fullscreen video on first visit per session */}
-      {showIntro && <EditorialIntroSplash onFinish={handleFinishIntro} />}
+  function retryDemo() {
+    openingDemo.current = null;
+    setDemoError(false);
+  }
 
-      {/* Slim, cream Navbar - Hidden on Artisan Atelier, Login page, and Buyer POV Shop */}
-      {currentRoute !== 'artisan' && currentRoute !== 'login' && currentRoute !== 'shop' && (
-        <EditorialNavbar
-          currentRoute={currentRoute}
-          onNavigate={(route) => setCurrentRoute(route)}
-          language={language}
-          onOpenLanguage={() => setIsLanguageOpen(true)}
-          artisanName={
-            phone
-              ? userRole === 'seller'
-                ? artisanProfile?.name
-                : `Buyer (${phone.slice(-4)})`
-              : null
-          }
-          onOpenLogin={() => setCurrentRoute('login')}
-          onOpenDashboard={() => {
-            if (phone && userRole === 'seller') {
-              setCurrentRoute('artisan');
-            } else if (phone && userRole === 'buyer') {
-              setCurrentRoute('shop');
-            } else {
-              setCurrentRoute('login');
-            }
-          }}
-          onLogout={handleLogout}
-        />
-      )}
+  const loading = <div className="atelier atelier-route-status" role="status">{t.processing}</div>;
+  const shopProducts = products?.route === currentRoute ? products.items : [];
 
-      {/* Main Route Content */}
-      <main className="flex-1 w-full relative z-10">
-        {currentRoute === 'landing' && (
-          <EditorialLandingView
-            onStartSelling={() => {
-              if (phone && userRole === 'seller') {
-                setCurrentRoute('artisan');
-              } else {
-                setCurrentRoute('login');
-              }
-            }}
-            onBrowseCrafts={() => setCurrentRoute('shop')}
-            onEnquire={(item) => setEnquiryItem(item)}
-            language={language}
-          />
-        )}
-
-        {currentRoute === 'login' && (
-          <EditorialLoginPage
-            onLoginSuccess={(targetRoute, role) => {
-              const assignedRole = role || (targetRoute === 'artisan' ? 'seller' : 'buyer');
-              setUserRole(assignedRole);
-              setCurrentRoute(targetRoute || (assignedRole === 'seller' ? 'artisan' : 'shop'));
-            }}
-            onNavigateHome={() => setCurrentRoute('landing')}
-            language={language}
-            setLanguage={setLanguage}
-            phone={phone}
-            setPhone={setPhone}
-            artisanProfile={artisanProfile}
-            onProfileUpdate={(updated) => setArtisanProfile(updated)}
-          />
-        )}
-
-        {currentRoute === 'artisan' && (
-          <EditorialArtisanFlow
-            artisanProfile={artisanProfile}
-            onProfileUpdate={(updated) => setArtisanProfile(updated)}
-            language={language}
-            setLanguage={setLanguage}
-            onPublishCraft={handleAddProduct}
-            onLogout={handleLogout}
-            onSwitchToBuyer={() => setCurrentRoute('shop')}
-          />
-        )}
-
-        {currentRoute === 'shop' && (
-          <EditorialShopView
-            products={products}
-            onEnquire={(item) => setEnquiryItem(item)}
-            language={language}
-            setLanguage={setLanguage}
-            onSwitchToSeller={phone && userRole === 'seller' ? () => setCurrentRoute('artisan') : null}
-            onNavigateHome={() => setCurrentRoute('landing')}
-            onOpenLogin={() => setCurrentRoute('login')}
-            onLogout={handleLogout}
-            isSellerLoggedIn={Boolean(phone) && userRole === 'seller'}
-            isBuyerLoggedIn={Boolean(phone) && userRole === 'buyer'}
-            buyerPhone={phone}
-            artisanProfile={artisanProfile}
-          />
-        )}
-      </main>
-
-      {/* Modals */}
-      <LanguageModal
-        isOpen={isLanguageOpen}
-        onClose={() => setIsLanguageOpen(false)}
-        language={language}
-        setLanguage={setLanguage}
-      />
-
-      <EditorialLoginModal
-        isOpen={isLoginOpen}
-        onClose={(res) => {
-          setIsLoginOpen(false);
-          if (res?.navigateToSeller) {
-            setCurrentRoute('artisan');
-          }
-        }}
-        phone={phone}
-        setPhone={setPhone}
-        artisanProfile={artisanProfile}
-        onProfileUpdate={(updated) => setArtisanProfile(updated)}
-      />
-
-      <EditorialEnquireModal
-        item={enquiryItem}
-        onClose={() => setEnquiryItem(null)}
-      />
-
-      {/* Persistent Walking Elephant Mascot on all pages (Right to Left) */}
-      <ElephantWalkingMascot />
+  return <div>
+    {showIntro && currentRoute === 'landing' && <EditorialIntroSplash language={language} landingRef={siteRef} onUnavailable={() => setShowIntro(false)} />}
+    <div ref={siteRef} tabIndex={-1} className="site-shell min-h-screen flex flex-col font-body">
+      {currentRoute === 'landing' && <>
+        <EditorialLandingView onStartSelling={() => sellerAvailable ? navigate('artisan') : login()}
+          onBrowseCrafts={(category = 'All') => { setShopCategory(category); navigate('shop'); }}
+          onDashboard={() => navigate(user?.role === 'buyer' ? 'shop' : 'artisan')}
+          onHome={() => navigate('landing')} onLogout={logout} user={user} language={language} setLanguage={setLanguage} />
+        <ElephantWalkingMascot />
+      </>}
+      <Suspense fallback={loading}>
+      {isDemo && !demoAccount && (demoError ? <div className="atelier atelier-route-status">
+        <p role="alert">{t.requestError}</p><button onClick={retryDemo} className="atelier-button">{t.retry}</button>
+        <button onClick={() => navigate('landing')} className="atelier-button atelier-button--ghost">{t.goHome}</button>
+      </div> : loading)}
+      {loginRoute && <EditorialLoginPage language={language} setLanguage={setLanguage} preferredRole={preferredRole}
+        allowDemo={Boolean(session?.demo)} onLoginSuccess={signIn} onNavigateHome={() => navigate('landing')}
+        onDemo={() => navigate('demo')} />}
+      {artisanRoute && <EditorialArtisanFlow key={isDemo ? 'demo' : user.id} language={language} setLanguage={setLanguage}
+        user={isDemo ? demoAccount : user} onUser={(account) => {
+          if (isDemo) setDemoAccount(account);
+          else setSession((old) => ({ ...old, user: account }));
+        }} onLogout={isDemo ? exitDemo : logout} onSwitchToBuyer={() => {
+          setShopCategory('All');
+          navigate(isDemo ? 'demoShop' : 'shop');
+        }} />}
+      {inShop && (!isDemo || demoAccount) && <EditorialShopView key={currentRoute}
+        products={isDemo ? shopProducts : [...shopProducts, ...INITIAL_HERITAGE_PRODUCTS]}
+        onEnquire={setEnquiryItem} language={language} setLanguage={setLanguage} initialCategory={shopCategory}
+        onSwitchToSeller={isDemo || sellerAvailable ? () => navigate(isDemo ? 'demo' : 'artisan') : undefined}
+        onNavigateHome={() => navigate(isDemo ? 'demo' : 'landing')} onOpenLogin={() => login('buyer')}
+        onLogout={isDemo ? exitDemo : logout} user={isDemo ? demoAccount : user} />}
+      </Suspense>
     </div>
-  );
+    <Suspense>
+      {enquiryItem && <EditorialEnquireModal key={enquiryItem.id} item={enquiryItem} language={language}
+        user={isDemo ? demoAccount : user} onClose={closeEnquiry}
+        onLogin={() => { followUpEnquiry.current = enquiryItem; closeEnquiry(); login('buyer'); }} />}
+    </Suspense>
+  </div>;
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Globe, ArrowRight } from 'lucide-react';
-import { getLanguageMeta, getTranslations } from '../i18n/languages';
+import { getLanguageMeta, getTranslations } from '../../i18n/languages';
 
 export default function EditorialNavbar({
   currentRoute,
@@ -10,7 +10,6 @@ export default function EditorialNavbar({
   artisanName,
   onOpenLogin,
   onOpenDashboard,
-  onLogout,
 }) {
   const langMeta = getLanguageMeta(language);
   const t = getTranslations(language);
@@ -45,15 +44,6 @@ export default function EditorialNavbar({
           </button>
           <a
             href="#how-it-works"
-            onClick={(e) => {
-              if (currentRoute !== 'landing') {
-                e.preventDefault();
-                onNavigate('landing');
-                setTimeout(() => {
-                  document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' });
-                }, 100);
-              }
-            }}
             className="transition hover:text-[#B5532A] cursor-pointer"
           >
             {t.howItWorks}

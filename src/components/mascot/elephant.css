@@ -1,0 +1,45 @@
+/* The mascot stays clear of pointer input and rests offstage between crossings. */
+.elephant-walking-track {
+  position: fixed;
+  bottom: 8px;
+  left: 0;
+  z-index: 45;
+  width: clamp(72.96px, 7.98vw, 114px);
+  pointer-events: none;
+  user-select: none;
+  transform: translateX(-100%);
+}
+
+.elephant-walking-track::before {
+  position: absolute;
+  inset: auto 18% 1px 9%;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(53 35 22 / 24%);
+  filter: blur(1.5px);
+  content: '';
+}
+
+.elephant-walking-canvas,
+.elephant-walking-still {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: scaleX(-1);
+}
+
+.elephant-walking-still {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .elephant-walking-track {
+    left: auto;
+    right: 16px;
+    transform: none !important;
+  }
+
+  .elephant-walking-canvas { display: none; }
+  .elephant-walking-still { display: block; }
+}

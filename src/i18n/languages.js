@@ -1,4 +1,4 @@
-﻿// 15-Language Indian Regional Localization System for KarigarBazaar Editorial
+// 15-Language Indian Regional Localization System for KarigarBazaar Editorial
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English', region: 'Pan-India', speechCode: 'en-IN', ttsCode: 'en' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', region: 'North & Central India', speechCode: 'hi-IN', ttsCode: 'hi' },
@@ -13,8 +13,8 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ', region: 'Odisha', speechCode: 'or-IN', ttsCode: 'or' },
   { code: 'ur', name: 'Urdu', nativeName: 'اردو', region: 'Jammu, Kashmir & UP', speechCode: 'ur-IN', ttsCode: 'ur' },
   { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া', region: 'Assam & Northeast', speechCode: 'as-IN', ttsCode: 'as' },
-  { code: 'raj', name: 'Rajasthani', nativeName: 'राजस्थानी', region: 'Rajasthan', speechCode: 'hi-IN', ttsCode: 'hi' },
-  { code: 'ks', name: 'Kashmiri', nativeName: 'कश्मीरी', region: 'Kashmir Valley', speechCode: 'hi-IN', ttsCode: 'hi' },
+  { code: 'raj', name: 'Rajasthani', nativeName: 'राजस्थानी', region: 'Rajasthan', speechCode: 'raj-IN', ttsCode: 'raj' },
+  { code: 'ks', name: 'Kashmiri', nativeName: 'कश्मीरी', region: 'Kashmir Valley', speechCode: 'ks-IN', ttsCode: 'ks' },
 ];
 
 const EN = {
