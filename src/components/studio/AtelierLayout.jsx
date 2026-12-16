@@ -2,7 +2,7 @@
   ArrowRight, BarChart3, Bell, Box, ChevronDown, Home, Search, ShoppingBag, Store, UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { getArtisanTranslations, SUPPORTED_LANGUAGES } from '../../i18n/languages';
+import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { studioCopy } from '../../i18n/studio';
 import './artisan-dashboard.css';
 import './atelier-pages.css';
@@ -19,7 +19,6 @@ export function LanguageSelect({ language, setLanguage, label }) {
 
 export function AtelierHeader({ active, language, setLanguage, onNavigate, onSearch, onPending, onBazaar, onLogout, onHome, pending }) {
   const t = studioCopy(language);
-  const a = getArtisanTranslations(language);
   const [menu, setMenu] = useState(null);
   const [query, setQuery] = useState('');
   const toolbar = useRef(null);
@@ -50,8 +49,8 @@ export function AtelierHeader({ active, language, setLanguage, onNavigate, onSea
   }
 
   const navigation = [
-    ['dashboard', t.home, Home], ['listings', a.navMyListings, Box],
-    ['orders', a.navOrders, ShoppingBag], ['earnings', a.navEarnings, BarChart3],
+    ['dashboard', t.home, Home], ['listings', t.navMyListings, Box],
+    ['orders', t.navOrders, ShoppingBag], ['earnings', t.navEarnings, BarChart3],
   ];
   return <header className="atelier-header">
     <button type="button" className="atelier-brand" onClick={onHome || (() => onNavigate('dashboard'))}>
@@ -89,8 +88,8 @@ export function AtelierHeader({ active, language, setLanguage, onNavigate, onSea
       </form>}
       {menu === 'account' && <div className="atelier-popover atelier-account-menu">
         {onNavigate && <>
-          <button type="button" onClick={() => action(() => onNavigate('profile'))}>{a.navProfile}</button>
-          <button type="button" onClick={() => action(() => onNavigate('support'))}>{a.navSupport}</button>
+          <button type="button" onClick={() => action(() => onNavigate('profile'))}>{t.navProfile}</button>
+          <button type="button" onClick={() => action(() => onNavigate('support'))}>{t.navSupport}</button>
         </>}
         <LanguageSelect language={language} setLanguage={(value) => action(() => setLanguage(value))} label={t.language} />
         {onLogout && <button type="button" onClick={onLogout}>{t.signOut}</button>}

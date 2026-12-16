@@ -3,7 +3,6 @@ import { Camera, Check, ChevronLeft, Image, Mic, MicOff, Upload, Volume2, X } fr
 import { prepareListingDraft } from '../../ai/aiService';
 import { message } from '../../i18n/studio';
 import { useLenis } from 'lenis/react';
-import { getArtisanTranslations, getTranslations } from '../../i18n/languages';
 import { asDataUrl, preparePhoto, request } from '../../utils/api';
 import { speakText } from '../../utils/speechEngine';
 import { useVoiceTurn } from './useVoiceTurn';
@@ -23,8 +22,6 @@ function numericPrice(value) {
 }
 
 export default function ListingInterview({ language, t, onCancel, onPublish, beginWithVoice, money, cloudSpeech }) {
-  const l = getTranslations(language);
-  const a = getArtisanTranslations(language);
   const lenis = useLenis();
   const dialog = useRef(null);
   const heading = useRef(null);
@@ -52,7 +49,7 @@ export default function ListingInterview({ language, t, onCancel, onPublish, beg
   const input = useRef(null);
   const { turn, stop, state, error, interim } = useVoiceTurn(language, t, cloudSpeech);
   const key = steps[step];
-  const prompts = [t.productQuestion || l.q1Prompt, t.materialQuestion || l.q2Prompt, t.durationQuestion || l.q3Prompt, t.priceQuestion || l.q4Prompt, t.photoQuestion];
+  const prompts = [t.productQuestion, t.materialQuestion, t.durationQuestion, t.priceQuestion, t.photoQuestion];
   const prompt = prompts[step];
   const actualPhoto = useEnhanced && enhanced ? enhanced : photo;
 
@@ -316,7 +313,7 @@ export default function ListingInterview({ language, t, onCancel, onPublish, beg
   }, [phase]);
 
   const status = { speaking: t.speaking, connecting: t.voice, listening: t.listen, processing: t.processing }[state];
-  const labels = { name: t.title, materials: a.q2Title, duration: t.listingDuration, price: t.price };
+  const labels = { name: t.title, materials: t.materialsLabel, duration: t.listingDuration, price: t.price };
   const close = (event) => {
     event?.preventDefault();
     if (!publishing.current) { stop(); onCancel(); }

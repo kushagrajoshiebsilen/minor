@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { Headphones, Plus } from 'lucide-react';
-import { getArtisanTranslations, getLanguageMeta, SUPPORTED_LANGUAGES } from '../../i18n/languages';
+import { getLanguageMeta, SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { askShopAssistant } from '../../ai/aiService';
 import { requestedLanguage } from '../../i18n/languageCommands';
 import { studioCopy } from '../../i18n/studio';
@@ -15,7 +15,6 @@ import { useVoiceTurn } from './useVoiceTurn';
 
 export default function EditorialArtisanFlow({ language, setLanguage, user, onUser, onLogout, onSwitchToBuyer }) {
   const t = studioCopy(language);
-  const a = getArtisanTranslations(language);
   const locale = getLanguageMeta(language).speechCode;
   const moneyFormat = new Intl.NumberFormat(locale, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
@@ -105,9 +104,9 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
   function fallback(query) {
     const clean = query.toLocaleLowerCase(locale).trim().replace(/[.!]$/, '');
     const pages = [
-      ['dashboard', t.home, 'home'], ['listings', a.navMyListings, 'listings'],
-      ['orders', a.navOrders, 'orders'], ['earnings', a.navEarnings, 'earnings'],
-      ['profile', a.navProfile, 'profile'], ['support', a.navSupport, 'support'],
+      ['dashboard', t.home, 'home'], ['listings', t.navMyListings, 'listings'],
+      ['orders', t.navOrders, 'orders'], ['earnings', t.navEarnings, 'earnings'],
+      ['profile', t.navProfile, 'profile'], ['support', t.navSupport, 'support'],
       ['buyer', t.bazaar, 'open bazaar'], ['add', t.add, 'add product', 'add a product'],
     ];
     for (const [action, label, ...aliases] of pages) {
@@ -218,7 +217,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
     if (voiceMode.current && (state || asking)) { disableVoice(); return; }
     voiceMode.current = true;
     setVoiceOn(true);
-    listenToAssistant();
+    listenToAssistant(t.voiceReady);
   }
 
   async function publish(details) {
@@ -264,7 +263,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
     t, onAsk: ask, onVoice: toggleVoice, onClose: disableVoice, voiceOn: voiceOn && Boolean(state || asking), error, reply,
     status: asking ? t.processing : { speaking: t.speaking, connecting: t.voice, listening: t.listen, processing: t.processing }[state],
   };
-  const sectionTitles = { listings: a.navMyListings, orders: a.navOrders, support: a.navSupport };
+  const sectionTitles = { listings: t.navMyListings, orders: t.navOrders, support: t.navSupport };
   const sectionDescription = { listings: t.listingsIntro, orders: t.ordersIntro, support: t.supportIntro };
   const filteredListings = listings.filter((item) => (filter === 'All' || item.status === filter) && (!query || item.title.toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))));
   const orderFilters = [['All', t.all], ...Object.entries(orderLabels).map(([key, label]) => [key, t[label]])];
@@ -279,7 +278,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
     {notice && <p className="atelier-notice" role="status">{notice}</p>}
     <div className="atelier-grid">
       <div className="atelier-main" ref={heading} tabIndex={-1}>
-        {active === 'dashboard' ? <ArtisanDashboard listings={listings} t={t} a={a} language={language}
+        {active === 'dashboard' ? <ArtisanDashboard listings={listings} t={t} language={language}
           money={money} onNavigate={navigate} onSelect={choose} onAdd={() => add()} />
           : <>
           {sectionTitles[active] && <AtelierHeading title={sectionTitles[active]} description={sectionDescription[active]}>
@@ -293,7 +292,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
                 <div className="atelier-filters">{[['All', t.all], ['Active', t.active], ['Paused', t.paused]].map(([key, label]) =>
                   <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>,
                 )}</div>
-                <input className="atelier-small-search" aria-label={t.search} placeholder={a.searchProductsPlaceholder} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+                <input className="atelier-small-search" aria-label={t.search} placeholder={t.searchProductsPlaceholder} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
               </div>
               {filteredListings.length ? <ListingCards listings={filteredListings} t={t} money={money} onSelect={setSelected} /> : <p className="atelier-empty">{t.noListings}</p>}
             </section>
@@ -307,8 +306,8 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
             <OrderList t={t} orders={orders.filter((order) => filter === 'All' || order.status === filter)} listings={listings}
               money={money} formatter={date} onUpdate={updateOrder} />
           </section>}
-          {active === 'earnings' && <Earnings orders={orders} t={t} a={a} money={money} formatter={date} onOrders={() => navigate('orders', 'Delivered')} />}
-          {active === 'profile' && <Profile t={t} a={a} profile={profile} totalListings={listings.length} user={user} date={date} onSave={saveProfile}
+          {active === 'earnings' && <Earnings orders={orders} t={t} money={money} formatter={date} onOrders={() => navigate('orders', 'Delivered')} />}
+          {active === 'profile' && <Profile t={t} profile={profile} totalListings={listings.length} user={user} date={date} onSave={saveProfile}
             onSpeak={(text) => { disableVoice(); speakText(text, language); }} />}
           {active === 'support' && <section className="atelier-panel">
             <h2><Headphones aria-hidden="true" />{t.askHelp}</h2><p>{t.supportText}</p>
@@ -317,7 +316,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
       </div>
       <aside className="atelier-side">
         <ShopAssistant {...assistant} />
-        {active === 'dashboard' && <ShopMetrics listings={listings} orders={orders} a={a} money={money}
+        {active === 'dashboard' && <ShopMetrics listings={listings} orders={orders} t={t} money={money}
           sales={totalSales(orders.filter((order) => order.status === 'Delivered'))} onNavigate={navigate} />}
       </aside>
     </div>

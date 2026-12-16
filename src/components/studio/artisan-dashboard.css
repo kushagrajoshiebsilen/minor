@@ -355,7 +355,6 @@ button.atelier-metric:hover { background: #ffe7be; }
 .atelier-metric strong { display: block; font: 650 1.35rem/1.05 var(--serif); }
 .atelier-metric small { display: block; color: var(--ink); font-size: .82rem; }
 
-.site-shell:has(.atelier) > .elephant-walking-track { display: none; }
 @media (max-width: 905px) {
   .atelier-header { flex-wrap: wrap; border-radius: 1.3rem; }
   .atelier-nav { order: 3; flex-basis: 100%; padding: .36rem 0 0; border-inline: 0; border-top: 1px solid #ffe3bc55; }

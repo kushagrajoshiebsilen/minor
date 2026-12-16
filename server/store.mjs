@@ -1,12 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readFileSync } from 'node:fs';
-import { sampleListings, sampleOrders, sampleProfile } from '../src/components/studio/sampleWorkshop.js';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages.js';
+import { sampleListings, sampleOrders, sampleProfile } from './sampleWorkshop.mjs';
 
 const derive = promisify(scrypt);
 const week = 604_800;
@@ -70,7 +69,7 @@ export function createDemoStorage() {
     ids.set(listing.id, id);
     const image = readFileSync(resolve('public', '.' + listing.image));
     insertListing.run(id, 1, 'Active', image, 'image/webp', JSON.stringify({
-      title: listing.title, description: listing.description, category: listing.category,
+      title: listing.title, description: '', category: listing.category,
       price: listing.price, language: 'en-IN', materials: [],
     }), new Date(Date.now() - index * 1000).toISOString());
   });

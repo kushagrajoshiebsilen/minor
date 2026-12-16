@@ -11,7 +11,7 @@ export const sampleListings = [
   ['Blue Ceramic Bowls', 1100, 'ceramic-bowls', 'Ceramics'],
   ['Kantha Textile Shawl', 950, 'kantha', 'Textiles'],
 ].map(([title, price, image, category], index) => ({
-  id: 'sample-' + index, title, price, image: atelierMedia + image + '.webp', status: 'Active', category, description: '',
+  id: 'sample-' + index, title, price, image: atelierMedia + image + '.webp', category,
 }));
 
 const day = 86400000;
@@ -26,7 +26,7 @@ export const sampleOrders = [
 ].map(([id, index, quantity, amount, status, ago]) => {
   const created = new Date(Date.now() - ago * day).toISOString();
   return {
-    id, listing: sampleListings[index].id, image: sampleListings[index].image, title: sampleListings[index].title,
+    id, listing: sampleListings[index].id, title: sampleListings[index].title,
     quantity, amount, status, created, delivered: status === 'Delivered' ? created : null,
   };
 });

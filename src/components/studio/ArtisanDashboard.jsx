@@ -47,10 +47,10 @@ export function ShopAssistant({ t, onAsk, onVoice, onClose, voiceOn, status, err
   </section>;
 }
 
-export function ShopMetrics({ listings, orders, sales, a, money, onNavigate }) {
+export function ShopMetrics({ listings, orders, sales, t, money, onNavigate }) {
   const stats = [
-    [Box, listings.length, a.totalListings, 'listings'], [ShoppingBag, orders.length, a.orders, 'orders'],
-    [Coins, money(sales), a.totalEarnings, 'earnings'],
+    [Box, listings.length, t.totalListings, 'listings'], [ShoppingBag, orders.length, t.orders, 'orders'],
+    [Coins, money(sales), t.totalEarnings, 'earnings'],
   ];
   return <div className="atelier-metrics">
     {stats.map(([Icon, value, label, page]) => <button key={page} type="button" className="atelier-metric" onClick={() => onNavigate(page)}>
@@ -59,19 +59,19 @@ export function ShopMetrics({ listings, orders, sales, a, money, onNavigate }) {
   </div>;
 }
 
-export default function ArtisanDashboard({ listings, t, a, money, language, onNavigate, onSelect, onAdd }) {
+export default function ArtisanDashboard({ listings, t, money, language, onNavigate, onSelect, onAdd }) {
   return <>
     <section className="atelier-welcome" aria-labelledby="atelier-heading">
       <img className="atelier-still-life" src={atelierMedia + 'lantern-and-pottery.webp'} alt="" />
       <img className="atelier-palace" src={atelierMedia + 'palace-engraving.webp'} alt="" />
       <div className="atelier-greeting">
-        <h1 id="atelier-heading">{language === 'en' ? <><small>Welcome back,</small>Artisan!</> : a.welcomeBackArtisan}</h1>
-        <p>{language === 'en' ? 'Manage your listings and connect with buyers.' : a.welcomeBackSub}</p>
+        <h1 id="atelier-heading">{language === 'en' ? <><small>Welcome back,</small>Artisan!</> : t.welcomeBackArtisan}</h1>
+        <p>{language === 'en' ? 'Manage your listings and connect with buyers.' : t.welcomeBackSub}</p>
       </div>
     </section>
     <section className="atelier-listings" aria-labelledby="atelier-listings-heading">
       <div className="atelier-section-heading">
-        <h2 id="atelier-listings-heading"><Flower2 aria-hidden="true" />{a.yourListings}</h2>
+        <h2 id="atelier-listings-heading"><Flower2 aria-hidden="true" />{t.yourListings}</h2>
         <div className="atelier-heading-actions">
           <button type="button" onClick={onAdd}><Plus aria-hidden="true" />{t.add}</button>
           {listings.length > 0 && <button type="button" onClick={() => onNavigate('listings')}>{t.viewAll}<ArrowRight aria-hidden="true" /></button>}

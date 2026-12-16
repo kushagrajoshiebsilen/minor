@@ -2,7 +2,6 @@
 import { useLenis } from 'lenis/react';
 import EditorialIntroSplash from './components/landing/EditorialIntroSplash';
 import EditorialLandingView from './components/landing/EditorialLandingView';
-import ElephantWalkingMascot from './components/mascot/ElephantWalkingMascot';
 import { INITIAL_HERITAGE_PRODUCTS } from './data/heritageCatalog';
 import { studioCopy } from './i18n/studio';
 import { getLanguageMeta } from './i18n/languages';
@@ -161,13 +160,12 @@ export default function App() {
   return <div>
     {showIntro && currentRoute === 'landing' && <EditorialIntroSplash language={language} landingRef={siteRef} onUnavailable={() => setShowIntro(false)} />}
     <div ref={siteRef} tabIndex={-1} className="site-shell min-h-screen flex flex-col font-body">
-      {currentRoute === 'landing' && <>
+      {currentRoute === 'landing' && (
         <EditorialLandingView onStartSelling={() => sellerAvailable ? navigate('artisan') : login()}
           onBrowseCrafts={(category = 'All') => { setShopCategory(category); navigate('shop'); }}
           onDashboard={() => navigate(user?.role === 'buyer' ? 'shop' : 'artisan')}
           onHome={() => navigate('landing')} onLogout={logout} user={user} language={language} setLanguage={setLanguage} />
-        <ElephantWalkingMascot />
-      </>}
+      )}
       <Suspense fallback={loading}>
       {isDemo && !demoAccount && (demoError ? <div className="atelier atelier-route-status">
         <p role="alert">{t.requestError}</p><button onClick={retryDemo} className="atelier-button">{t.retry}</button>

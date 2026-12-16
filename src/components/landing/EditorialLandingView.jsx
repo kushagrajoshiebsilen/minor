@@ -3,6 +3,7 @@ import { ArrowRight, Camera, Mic, ShoppingBag, Volume2 } from 'lucide-react';
 import { studioCopy } from '../../i18n/studio';
 import { speakText } from '../../utils/speechEngine';
 import { AtelierHeader, atelierMedia } from '../studio/AtelierLayout';
+import './landing-page.css';
 
 export default function EditorialLandingView({ onStartSelling, onBrowseCrafts, onDashboard, onLogout, onHome, user, language, setLanguage }) {
   const t = studioCopy(language);

@@ -4,6 +4,20 @@ KarigarBazaar helps Indian artisans showcase handmade work, including people who
 
 Buyers can browse listings and send an enquiry to the artisan’s order inbox. The seller can mark an enquiry as shipped or delivered. Earnings reflect the value of delivered orders. Payment and delivery arrangements take place directly between the buyer and seller.
 
+## Tech stack
+
+| Layer | Tools |
+| --- | --- |
+| Frontend | React 19, JavaScript, Tailwind CSS 4, custom CSS, Lucide React, Lenis |
+| Build and lint | Node.js 24, npm, Vite 8, Oxlint |
+| Backend | Node.js HTTP server, REST API, sirv for static files |
+| Database and sign-in | SQLite via `node:sqlite`, scrypt password hashing, HTTP-only session cookies |
+| Assistant and speech | Groq and Gemini APIs, with browser speech support |
+| Photo processing | Sharp, ONNX Runtime, U²-NetP for background removal |
+| Hosting | Railway with a persistent SQLite volume |
+
+The frontend lives in `src/`, with components grouped by page and shared translations in `src/i18n/`. The API, database access, and demo fixtures live in `server/`. Site images, fonts, and videos live in `public/media/`.
+
 ## Run locally
 
 Use Node.js 24 or later and install dependencies from the project directory.
@@ -27,7 +41,7 @@ npm start
 
 The server serves both the site and its APIs on port 4173 by default. It binds to loopback unless you set `HOST`. For a hosted instance, terminate HTTPS at the host, configure `KARIGAR_ORIGIN` for the public origin, and set `KARIGAR_HTTPS=1` for secure session cookies. HTTPS also lets browsers offer microphone and camera access.
 
-The application uses SQLite at `data/karigar.sqlite` by default. Put `KARIGAR_DATABASE` on storage that survives deployments and back up the database. The [original MariaDB schema](database/legacy-schema.sql) is included for reference. If you used the old browser-only prototype, its demo sign-in does not create a server account.
+The application uses SQLite at `data/karigar.sqlite` by default. Put `KARIGAR_DATABASE` on storage that survives deployments and back up the database.
 
 ## Deploy on Railway
 

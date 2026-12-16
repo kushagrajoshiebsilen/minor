@@ -31,7 +31,7 @@ export function OrderList({ t, orders, listings, money, formatter, onUpdate }) {
   </div>;
 }
 
-export function Earnings({ orders, t, a, money, formatter, onOrders }) {
+export function Earnings({ orders, t, money, formatter, onOrders }) {
   const [range, setRange] = useState(30);
   const [today] = useState(Date.now);
   const inRange = orders.filter((order) => order.status === 'Delivered' && (!range || today - new Date(order.delivered) <= range * day));
@@ -44,14 +44,14 @@ export function Earnings({ orders, t, a, money, formatter, onOrders }) {
   }
   const max = Math.max(1, ...bins);
   return <>
-    <AtelierHeading title={a.navEarnings} description={t.earningsIntro}>
+    <AtelierHeading title={t.navEarnings} description={t.earningsIntro}>
       <select className="atelier-period" aria-label={t.earningsIntro} value={range} onChange={(event) => setRange(Number(event.target.value))}>
         <option value="30">{t.last30}</option><option value="90">{t.last90}</option><option value="0">{t.allTime}</option>
       </select>
     </AtelierHeading>
     <section className="atelier-panel atelier-earnings-summary">
-      <div className="atelier-total"><h2><Flower2 aria-hidden="true" />{a.totalEarnings}</h2><strong>{money(total)}</strong></div>
-      <div className="atelier-sales-bars" role="img" aria-label={`${a.totalEarnings} ${money(total)}`}>
+      <div className="atelier-total"><h2><Flower2 aria-hidden="true" />{t.totalEarnings}</h2><strong>{money(total)}</strong></div>
+      <div className="atelier-sales-bars" role="img" aria-label={`${t.totalEarnings} ${money(total)}`}>
         {bins.map((value, i) => <span key={i} title={money(value)} style={{ '--height': `${Math.max(2.5, (value / max) * 100)}%` }} />)}
       </div>
       <dl>
@@ -77,14 +77,14 @@ export function Earnings({ orders, t, a, money, formatter, onOrders }) {
   </>;
 }
 
-export function Profile({ t, a, profile, totalListings, user, date, onSave, onSpeak }) {
+export function Profile({ t, profile, totalListings, user, date, onSave, onSpeak }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(profile);
   const values = [
     ['shopName', t.shopName, 120], ['contactNumber', t.phone, 40], ['location', t.location, 150], ['gstNumber', t.gst, 30], ['tagline', t.tagline, 240],
   ];
   return <>
-    <AtelierHeading title={a.navProfile} description={t.profileIntro} />
+    <AtelierHeading title={t.navProfile} description={t.profileIntro} />
     <div className="atelier-profile-grid">
       <section className="atelier-panel atelier-profile-card">
         <div className="atelier-profile-emblem">{!user.demo ? <UserRound aria-hidden="true" /> : <img src={atelierMedia + 'kantha.webp'} alt="" />}</div>
@@ -110,9 +110,9 @@ export function Profile({ t, a, profile, totalListings, user, date, onSave, onSp
         <h2 className="atelier-profile-stats-title"><BarChart3 aria-hidden="true" />{t.storeStats}</h2>
         <dl className="atelier-profile-details">
           {user?.joined && <div><dt>{t.joined}</dt><dd>{date.format(new Date(user.joined))}</dd></div>}
-          <div><dt>{a.totalListings}</dt><dd>{totalListings}</dd></div>
+          <div><dt>{t.totalListings}</dt><dd>{totalListings}</dd></div>
         </dl>
-        <button className="atelier-button atelier-button--ghost" type="button" onClick={() => onSpeak(`${profile.shopName}. ${profile.location || ''}. ${a.totalListings} ${totalListings}.`)}><Volume2 aria-hidden="true" />{t.readProfile}</button>
+        <button className="atelier-button atelier-button--ghost" type="button" onClick={() => onSpeak(`${profile.shopName}. ${profile.location || ''}. ${t.totalListings} ${totalListings}.`)}><Volume2 aria-hidden="true" />{t.readProfile}</button>
       </section>
     </div>
   </>;

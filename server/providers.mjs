@@ -2,7 +2,7 @@
 import { shopAssistantPrompt } from '../src/ai/craftKnowledgeBase.js';
 import { fault, field } from './store.mjs';
 
-export const groqBase = 'https://api.groq.com/openai/v1';
+const groqBase = 'https://api.groq.com/openai/v1';
 const geminiBase = 'https://generativelanguage.googleapis.com/v1beta/models';
 const geminiModel = 'gemini-3.1-flash-lite-preview';
 const geminiAudioModels = [geminiModel, 'gemini-flash-latest'];

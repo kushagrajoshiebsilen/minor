@@ -1,12 +1,11 @@
 ﻿import { useState } from 'react';
 import { Search, Store } from 'lucide-react';
-import { getBuyerTranslations, getLanguageMeta } from '../../i18n/languages';
+import { getLanguageMeta } from '../../i18n/languages';
 import { studioCopy } from '../../i18n/studio';
 import { AtelierHeader, AtelierHeading } from '../studio/AtelierLayout';
 
 export default function EditorialShopView({ products, onEnquire, language, setLanguage, onSwitchToSeller, onNavigateHome, onOpenLogin, onLogout, user, initialCategory }) {
   const t = studioCopy(language);
-  const b = getBuyerTranslations(language);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(initialCategory);
   const format = new Intl.NumberFormat(getLanguageMeta(language).speechCode, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -49,7 +48,7 @@ export default function EditorialShopView({ products, onEnquire, language, setLa
               </div>
             </div>
           </article>)}
-        </div> : <p className="atelier-empty">{b.noCrafts || t.noListings}</p>}
+        </div> : <p className="atelier-empty">{t.noCrafts}</p>}
       </section>
     </main>
   </div>;
