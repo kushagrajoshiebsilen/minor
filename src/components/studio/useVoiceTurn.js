@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { listenForAnswer, speakText, stopSpeaking } from '../../utils/speechEngine';
 
-export function useVoiceTurn(language, t) {
+export function useVoiceTurn(language, t, cloudSpeech) {
   const session = useRef(null);
   const [interim, setInterim] = useState('');
   const [state, setState] = useState('');
@@ -31,9 +31,9 @@ export function useVoiceTurn(language, t) {
         await speakText(prompt, language, null, { localOnly: localSpeech });
       }
       if (controller.signal.aborted) return;
-      setState('listening');
+      setState('connecting');
       const transcript = await listenForAnswer({
-        language, question: prompt, format, choices, signal: controller.signal,
+        language, question: prompt, format, choices, cloudSpeech, signal: controller.signal,
         onListening: () => setState('listening'),
         onProcessing: () => setState('processing'),
         onInterim: format?.startsWith('listing-') ? (text) => {

@@ -22,7 +22,7 @@ function numericPrice(value) {
   return Number.isInteger(price) && price <= 50_000_000 ? price : 0;
 }
 
-export default function ListingInterview({ language, t, onCancel, onPublish, beginWithVoice, money }) {
+export default function ListingInterview({ language, t, onCancel, onPublish, beginWithVoice, money, cloudSpeech }) {
   const l = getTranslations(language);
   const a = getArtisanTranslations(language);
   const lenis = useLenis();
@@ -50,7 +50,7 @@ export default function ListingInterview({ language, t, onCancel, onPublish, beg
   const publicationKey = useRef(null);
   const draftTask = useRef(null);
   const input = useRef(null);
-  const { turn, stop, state, error, interim } = useVoiceTurn(language, t);
+  const { turn, stop, state, error, interim } = useVoiceTurn(language, t, cloudSpeech);
   const key = steps[step];
   const prompts = [t.productQuestion || l.q1Prompt, t.materialQuestion || l.q2Prompt, t.durationQuestion || l.q3Prompt, t.priceQuestion || l.q4Prompt, t.photoQuestion];
   const prompt = prompts[step];
@@ -315,7 +315,7 @@ export default function ListingInterview({ language, t, onCancel, onPublish, beg
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  const status = { speaking: t.speaking, listening: t.listen, processing: t.processing }[state];
+  const status = { speaking: t.speaking, connecting: t.voice, listening: t.listen, processing: t.processing }[state];
   const labels = { name: t.title, materials: a.q2Title, duration: t.listingDuration, price: t.price };
   const close = (event) => {
     event?.preventDefault();

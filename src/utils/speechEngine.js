@@ -26,17 +26,19 @@ export async function speakText(text, language = 'en', onEnd, { localOnly = fals
   let timer;
   try {
     if (localOnly) throw Error('Use device speech');
-    const blob = await request('/api/tts', { method: 'POST', body: { text, language }, signal: controller.signal });
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4500)]);
+    const blob = await request('/api/tts', { method: 'POST', body: { text, language }, signal });
     if (version !== speechGeneration) return false;
     url = URL.createObjectURL(blob);
     const audio = new Audio(url);
     playback = audio;
-    await audio.play();
-    await new Promise((resolve) => {
+    const finished = new Promise((resolve) => {
       audio.onended = audio.onerror = resolve;
       controller.signal.addEventListener('abort', resolve, { once: true });
-      timer = setTimeout(resolve, 42_000);
+      timer = setTimeout(() => { audio.pause(); resolve(); }, 20_000);
     });
+    await audio.play();
+    await finished;
     return version === speechGeneration;
   } catch {
     if (version !== speechGeneration) return false;
@@ -66,6 +68,7 @@ export async function speakText(text, language = 'en', onEnd, { localOnly = fals
 }
 
 function nativeAnswer(language, signal, onListening) {
+  if (signal.aborted) return '';
   const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   if (!Recognition) throw Error('Speech unavailable');
   const recognizer = new Recognition();
@@ -73,12 +76,24 @@ function nativeAnswer(language, signal, onListening) {
   recognizer.continuous = false;
   return new Promise((resolve, reject) => {
     let result = '';
+    const finish = (error) => {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', cancel);
+      recognizer.onend = recognizer.onerror = recognizer.onresult = recognizer.onstart = null;
+      if (error) reject(error);
+      else resolve(result.trim());
+    };
+    const cancel = () => {
+      finish();
+      recognizer.abort();
+    };
+    const timeout = setTimeout(cancel, 15_000);
     recognizer.onstart = onListening;
     recognizer.onresult = (event) => { result = event.results[event.resultIndex]?.[0]?.transcript || ''; };
-    recognizer.onerror = (event) => reject(Error(event.error));
-    recognizer.onend = () => resolve(result.trim());
-    signal.addEventListener('abort', () => { recognizer.abort(); resolve(''); }, { once: true });
-    recognizer.start();
+    recognizer.onerror = (event) => finish(event.error === 'no-speech' ? null : Error(event.error));
+    recognizer.onend = () => finish();
+    signal.addEventListener('abort', cancel, { once: true });
+    try { recognizer.start(); } catch (error) { finish(error); }
   });
 }
 
@@ -139,8 +154,11 @@ async function toSpeechWav(blob, audio) {
   }
 }
 
-export async function listenForAnswer({ language, question, format, choices, signal, onListening, onProcessing, onInterim }) {
-  if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) return nativeAnswer(language, signal, onListening);
+export async function listenForAnswer({ language, question, format, choices, cloudSpeech, signal, onListening, onProcessing, onInterim }) {
+  if (cloudSpeech === false || !navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
+    return nativeAnswer(language, signal, onListening);
+  }
+  const assistant = format === 'assistant';
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   if (signal.aborted) { stream.getTracks().forEach((track) => track.stop()); return ''; }
   let audio;
@@ -168,18 +186,21 @@ export async function listenForAnswer({ language, question, format, choices, sig
       const samples = new Float32Array(meter.fftSize);
       let loudFrames = 0;
       let lastVoice = 0;
+      const start = performance.now();
       timer = setInterval(() => {
         meter.getFloatTimeDomainData(samples);
         const volume = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
         if (volume > 0.014) {
           loudFrames++;
           if (loudFrames >= 2) { detectedVoice = true; lastVoice = performance.now(); }
-        } else if (lastVoice && performance.now() - lastVoice > 1450) {
+        } else if (lastVoice && performance.now() - lastVoice > (assistant ? 1050 : 1450)) {
+          stop();
+        } else if (assistant && !lastVoice && performance.now() - start > 7000) {
           stop();
         }
       }, 80);
     }
-    timeout = setTimeout(stop, 24_000);
+    timeout = setTimeout(stop, assistant ? 15_000 : 24_000);
     recorder.start();
     stopPreview = previewSpeech(language, stream.getAudioTracks()[0], onInterim);
     onListening?.();
@@ -193,8 +214,9 @@ export async function listenForAnswer({ language, question, format, choices, sig
     try {
       const encoded = await toSpeechWav(blob, audio);
       if (signal.aborted) return '';
+      const transcriptionSignal = AbortSignal.any([signal, AbortSignal.timeout(assistant ? 6500 : 12_000)]);
       const result = await request('/api/speech/transcribe', {
-        method: 'POST', body: { audio: await asDataUrl(encoded), language, question, format, choices }, signal,
+        method: 'POST', body: { audio: await asDataUrl(encoded), language, question, format, choices }, signal: transcriptionSignal,
       });
       return result.text?.trim() || '';
     } catch (error) {

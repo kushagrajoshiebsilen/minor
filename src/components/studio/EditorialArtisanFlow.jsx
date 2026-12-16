@@ -32,11 +32,20 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
   const [notice, setNotice] = useState('');
   const [voiceOn, setVoiceOn] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [cloudSpeech, setCloudSpeech] = useState();
   const voiceMode = useRef(false);
   const turnRequest = useRef(null);
   const resumeLanguage = useRef(null);
   const heading = useRef(null);
-  const { turn, stop, state, error } = useVoiceTurn(language, t);
+  const { turn, stop, state, error } = useVoiceTurn(language, t, cloudSpeech);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request('/api/ai/status', { signal: controller.signal })
+      .then(({ configured }) => setCloudSpeech(Boolean(configured.groq || configured.gemini)))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -140,7 +149,8 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
     if (!result) {
       setAsking(true);
       try {
-        result = await askShopAssistant(question, language, controller.signal);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]);
+        result = await askShopAssistant(question, language, signal);
       } catch {
         if (controller.signal.aborted) return;
         result = { reply: t.assistantError, action: null };
@@ -208,7 +218,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
     if (voiceMode.current && (state || asking)) { disableVoice(); return; }
     voiceMode.current = true;
     setVoiceOn(true);
-    listenToAssistant(t.voiceReady);
+    listenToAssistant();
   }
 
   async function publish(details) {
@@ -252,7 +262,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
 
   const assistant = {
     t, onAsk: ask, onVoice: toggleVoice, onClose: disableVoice, voiceOn: voiceOn && Boolean(state || asking), error, reply,
-    status: asking ? t.processing : { speaking: t.speaking, listening: t.listen, processing: t.processing }[state],
+    status: asking ? t.processing : { speaking: t.speaking, connecting: t.voice, listening: t.listen, processing: t.processing }[state],
   };
   const sectionTitles = { listings: a.navMyListings, orders: a.navOrders, support: a.navSupport };
   const sectionDescription = { listings: t.listingsIntro, orders: t.ordersIntro, support: t.supportIntro };
@@ -311,7 +321,7 @@ export default function EditorialArtisanFlow({ language, setLanguage, user, onUs
           sales={totalSales(orders.filter((order) => order.status === 'Delivered'))} onNavigate={navigate} />}
       </aside>
     </div>
-    {stage && <ListingInterview language={language} t={t} money={money}
+    {stage && <ListingInterview language={language} t={t} money={money} cloudSpeech={cloudSpeech}
       beginWithVoice={stage.spoken} onCancel={() => setStage(null)} onPublish={publish} />}
   </div>;
 }
