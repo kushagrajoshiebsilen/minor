@@ -2,7 +2,7 @@ import { closeDemo, demoSession, openDemo } from './demo.mjs';
 import sharp from 'sharp';
 import { enhanceImage } from './image.mjs';
 import { chat, draft, imageTypes, mediaData, synthesize, transcribe } from './providers.mjs';
-import { googleAuth } from './google.mjs';
+import { googleAuth, googleIdentity } from './google.mjs';
 import { mysqlStorage } from './mysql.mjs';
 import {
   authenticate, catalog, checkDatabase, currentAccount, deleteListing, demoBuyer, fault, getOrders, inDatabase, inDemoStorage, listingPhoto, logout, placeEnquiry,
@@ -87,6 +87,7 @@ async function studioContext(user) {
 export function apiMiddleware(env) {
   const mysql = env.KARIGAR_MYSQL_URL ? mysqlStorage(env) : null;
   const google = googleAuth(env);
+  const identity = googleIdentity(env);
   return function api(req, res, next) {
     const url = new URL(req.url, 'http://local');
     let path = url.pathname;
@@ -109,6 +110,13 @@ export function apiMiddleware(env) {
       if (isGet && ['/api/auth/google', '/api/auth/google/callback'].includes(path)) {
         if (!google) throw fault(404, 'Google sign-in is unavailable');
         return await google(req, res, url);
+      }
+      if (identity && isGet && path === '/api/auth/google/challenge') {
+        return reply(res, identity.challenge(res));
+      }
+      if (identity && req.method === 'POST' && path === '/api/auth/google/credential') {
+        throttle(req, 'google-sign-in', 60, 60_000);
+        return reply(res, { user: await identity.authenticate(req, res, await body(req, 16_000)) });
       }
       if (!isDemo) return await dispatch();
       if (env.KARIGAR_DEMO === '0') throw fault(404, 'Demo is disabled');
@@ -137,7 +145,7 @@ export function apiMiddleware(env) {
         if (isGet && path === '/api/ai/status') {
           return reply(res, { configured: { groq: Boolean(env.GROQ_API_KEY), gemini: Boolean(env.GEMINI_API_KEY) }, photo: 'local-u2netp' });
         }
-        if (isGet && path === '/api/session') return reply(res, { user: await currentAccount(req), demo: env.KARIGAR_DEMO !== '0', google: Boolean(google) });
+        if (isGet && path === '/api/session') return reply(res, { user: await currentAccount(req), demo: env.KARIGAR_DEMO !== '0', google: Boolean(google || identity), googleMode: google ? 'redirect' : identity ? 'button' : null });
         if (isGet && path === '/api/catalog') return reply(res, await catalog());
         if (isGet && photoId) {
           const photo = await listingPhoto(photoId, await currentAccount(req));

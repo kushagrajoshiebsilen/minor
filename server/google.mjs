@@ -5,6 +5,49 @@ import { authenticateGoogle, fault } from './store.mjs';
 const cookieName = 'karigar_google';
 const callback = '/api/auth/google/callback';
 const maxAge = 600;
+const random = () => randomBytes(32).toString('base64url');
+
+async function identityFromToken(client, clientId, token, nonce) {
+  if (!nonce || !token) throw fault(401, 'Google sign-in was interrupted');
+  const verified = await client.verifyIdToken({ idToken: token, audience: clientId }).catch(() => {
+    throw fault(401, 'Google identity could not be verified');
+  });
+  const identity = verified.getPayload();
+  if (identity?.nonce !== nonce || identity.email_verified !== true || !identity.sub || !identity.email) {
+    throw fault(401, 'Google identity could not be verified');
+  }
+  return identity;
+}
+
+export function googleIdentity(env) {
+  if (!env.GOOGLE_CLIENT_ID || !env.KARIGAR_ORIGIN) return null;
+  const origin = new URL(env.KARIGAR_ORIGIN);
+  const secure = origin.protocol === 'https:';
+  if (!secure && (origin.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))) {
+    throw new Error('Google sign-in requires HTTPS or a local loopback origin');
+  }
+  const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
+  const name = secure ? '__Host-karigar_google_nonce' : 'karigar_google_nonce';
+  function writeNonce(res, value, age) {
+    res.appendHeader('Set-Cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? '; Secure' : ''}`);
+  }
+  return {
+    challenge(res) {
+      const nonce = random();
+      writeNonce(res, nonce, 1800);
+      return { nonce, clientId: env.GOOGLE_CLIENT_ID };
+    },
+    async authenticate(req, res, input) {
+      if (req.headers.origin !== origin.origin) throw fault(403, 'Origin not allowed');
+      const nonce = (req.headers.cookie || '').split(';').map((cookie) => cookie.trim())
+        .find((cookie) => cookie.startsWith(name + '='))?.slice(name.length + 1);
+      if (!nonce || !/^[\w-]{43}$/.test(nonce) || typeof input.credential !== 'string') throw fault(401, 'Google sign-in was interrupted');
+      writeNonce(res, '', 0);
+      const identity = await identityFromToken(client, env.GOOGLE_CLIENT_ID, input.credential, nonce);
+      return authenticateGoogle(req, res, identity, input.role === 'buyer' ? 'buyer' : 'seller');
+    },
+  };
+}
 
 export function googleAuth(env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.KARIGAR_ORIGIN) return null;
@@ -15,7 +58,6 @@ export function googleAuth(env) {
   }
   const redirectUri = new URL(callback, origin).href;
   const client = new OAuth2Client(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, redirectUri);
-  const random = () => randomBytes(32).toString('base64url');
   const sign = (value) => createHmac('sha256', env.GOOGLE_CLIENT_SECRET).update(`google-login:${value}`).digest('base64url');
   function redirect(res, location) {
     res.writeHead(303, { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
@@ -49,10 +91,7 @@ export function googleAuth(env) {
       const code = url.searchParams.get('code');
       if (!data || !code || url.searchParams.get('state') !== data.state) throw fault(400, 'Google sign-in was interrupted');
       const { tokens } = await client.getToken({ code, codeVerifier: data.codeVerifier });
-      if (!tokens.id_token) throw fault(401, 'Google did not return an identity');
-      const verified = await client.verifyIdToken({ idToken: tokens.id_token, audience: env.GOOGLE_CLIENT_ID });
-      const identity = verified.getPayload();
-      if (identity?.nonce !== data.nonce || !identity.email_verified || !identity.sub || !identity.email) throw fault(401, 'Google identity could not be verified');
+      const identity = await identityFromToken(client, env.GOOGLE_CLIENT_ID, tokens.id_token, data.nonce);
       const account = await authenticateGoogle(req, res, identity, data.role);
       return redirect(res, account.role === 'seller' ? '/artisan' : '/shop');
     } catch (error) {

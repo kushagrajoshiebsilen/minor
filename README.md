@@ -52,10 +52,10 @@ Deploy the project as a single service with `railway.json`. Attach one persisten
 ### Google sign-in
 
 Create a Google Auth Platform OAuth client of type **Web application**. Register
-`https://minor-production-a3a0f2a2.up.railway.app/api/auth/google/callback` as an authorized redirect URI.
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the web service variables. If using a different domain, set
-`KARIGAR_ORIGIN` to that HTTPS origin and register the callback for that origin. For local testing, register
-`http://127.0.0.1:4173/api/auth/google/callback` and use `KARIGAR_ORIGIN=http://127.0.0.1:4173`.
+`https://minor-production-a3a0f2a2.up.railway.app` as an authorized JavaScript origin and set `GOOGLE_CLIENT_ID`
+in the web service variables to enable the Google Identity Services button. For local testing, register the
+local origin and set `KARIGAR_ORIGIN` to it. For redirect-based sign-in, also add `GOOGLE_CLIENT_SECRET` server-side
+and register the origin followed by `/api/auth/google/callback` as an authorized redirect URI.
 The sign-in link appears after these settings are active. First-time Google users get a separate account
 with their chosen buyer or artisan role. Returning Google users keep their existing role.
 
@@ -76,7 +76,7 @@ For an external TLS-enabled MySQL server, use its connection URL and set `KARIGA
 
 | Feature | Routes |
 | --- | --- |
-| Session and accounts | GET /api/session, POST /api/register, POST /api/login, POST /api/logout, GET /api/auth/google and /api/auth/google/callback |
+| Session and accounts | GET /api/session, POST /api/register, POST /api/login, POST /api/logout, GET /api/auth/google/challenge, POST /api/auth/google/credential, GET /api/auth/google and /api/auth/google/callback |
 | Demo session | POST /api/demo, POST /api/demo/logout. Demo catalogue, seller, order and assistant requests use the /api/demo prefix. |
 | Seller workspace | GET and POST /api/listings, PATCH and DELETE /api/listings/:id, PATCH /api/profile |
 | Buyer catalogue | GET /api/catalog, GET /api/catalog/:id/photo, POST /api/enquiries |

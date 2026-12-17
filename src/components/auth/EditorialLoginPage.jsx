@@ -4,8 +4,9 @@ import { request } from '../../utils/api';
 import { speakText } from '../../utils/speechEngine';
 import { studioCopy } from '../../i18n/studio';
 import { AtelierHeader } from '../studio/AtelierLayout';
+import GoogleSignInButton from './GoogleSignInButton';
 
-export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, language, setLanguage, allowDemo, allowGoogle, onDemo, preferredRole = 'seller' }) {
+export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, language, setLanguage, allowDemo, googleMode, onDemo, preferredRole = 'seller' }) {
   const t = studioCopy(language);
   const [register, setRegister] = useState(false);
   const [role, setRole] = useState(preferredRole);
@@ -74,7 +75,8 @@ export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, lan
             </button>
           </div>
         </form>
-        {allowGoogle && <div className="atelier-demo-entry atelier-google-entry">
+        {googleMode === 'button' && <GoogleSignInButton language={language} role={register ? role : preferredRole} onLoginSuccess={onLoginSuccess} />}
+        {googleMode === 'redirect' && <div className="atelier-demo-entry atelier-google-entry">
           <a className="atelier-button" href={`/api/auth/google?role=${register ? role : preferredRole}`}>
             {t.login} · Google <ArrowRight aria-hidden="true" />
           </a>
