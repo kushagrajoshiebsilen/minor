@@ -1094,7 +1094,7 @@ select.atelier-period {
   margin: 0 0 .95rem;
 }
 
-.atelier-demo-entry button {
+.atelier-demo-entry :is(button, a) {
   display: grid;
   grid-template-columns: auto 1fr auto;
   min-height: 2.75rem;
@@ -1104,8 +1104,17 @@ select.atelier-period {
   text-align: start;
 }
 
-.atelier-demo-entry button:hover {
+.atelier-demo-entry :is(button, a):hover {
   background: #f5d9a5;
+}
+
+.atelier-google-entry {
+  margin: .95rem 0 0;
+}
+
+.atelier-google-entry a {
+  grid-template-columns: 1fr auto;
+  text-decoration: none;
 }
 
 @media (pointer: coarse) {

@@ -5,7 +5,7 @@ import { speakText } from '../../utils/speechEngine';
 import { studioCopy } from '../../i18n/studio';
 import { AtelierHeader } from '../studio/AtelierLayout';
 
-export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, language, setLanguage, allowDemo, onDemo, preferredRole = 'seller' }) {
+export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, language, setLanguage, allowDemo, allowGoogle, onDemo, preferredRole = 'seller' }) {
   const t = studioCopy(language);
   const [register, setRegister] = useState(false);
   const [role, setRole] = useState(preferredRole);
@@ -14,7 +14,7 @@ export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, lan
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('auth') === 'google-error' ? 'google' : '');
 
   async function submit(event) {
     event.preventDefault();
@@ -73,8 +73,13 @@ export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, lan
               {showPassword ? <EyeOff /> : <Eye />}{t.showPassword}
             </button>
           </div>
-          {error && <p className="atelier-feedback" role="alert">{error}</p>}
         </form>
+        {allowGoogle && <div className="atelier-demo-entry atelier-google-entry">
+          <a className="atelier-button" href={`/api/auth/google?role=${register ? role : preferredRole}`}>
+            {t.login} · Google <ArrowRight aria-hidden="true" />
+          </a>
+        </div>}
+        {error && <p className="atelier-feedback" role="alert">{error === 'google' ? t.authFailed : error}</p>}
       </div>
     </main>
   </div>;

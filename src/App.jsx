@@ -172,7 +172,7 @@ export default function App() {
         <button onClick={() => navigate('landing')} className="atelier-button atelier-button--ghost">{t.goHome}</button>
       </div> : loading)}
       {loginRoute && <EditorialLoginPage language={language} setLanguage={setLanguage} preferredRole={preferredRole}
-        allowDemo={Boolean(session?.demo)} onLoginSuccess={signIn} onNavigateHome={() => navigate('landing')}
+        allowDemo={Boolean(session?.demo)} allowGoogle={Boolean(session?.google)} onLoginSuccess={signIn} onNavigateHome={() => navigate('landing')}
         onDemo={() => navigate('demo')} />}
       {artisanRoute && <EditorialArtisanFlow key={isDemo ? 'demo' : user.id} language={language} setLanguage={setLanguage}
         user={isDemo ? demoAccount : user} onUser={(account) => {

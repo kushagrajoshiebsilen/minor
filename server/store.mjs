@@ -11,10 +11,17 @@ const derive = promisify(scrypt);
 const week = 604_800;
 let db;
 const demoScope = new AsyncLocalStorage();
+const databaseScope = new AsyncLocalStorage();
+
+export function inDatabase(database, run) {
+  return databaseScope.run(database, run);
+}
 
 function storage() {
   const demo = demoScope.getStore();
   if (demo) return demo;
+  const mysql = databaseScope.getStore();
+  if (mysql) return mysql;
   if (db) return db;
   const file = resolve(process.env.KARIGAR_DATABASE || 'data/karigar.sqlite');
   mkdirSync(dirname(file), { recursive: true });
@@ -48,11 +55,17 @@ function initializeStorage(file) {
     );
     CREATE INDEX IF NOT EXISTS orders_seller ON orders(seller);
   `);
+  const columns = database.prepare('PRAGMA table_info(accounts)').all();
+  if (!columns.some(({ name }) => name === 'google_sub')) database.exec('ALTER TABLE accounts ADD COLUMN google_sub TEXT');
+  if (!columns.some(({ name }) => name === 'email')) database.exec('ALTER TABLE accounts ADD COLUMN email TEXT');
+  database.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_google_sub ON accounts(google_sub)');
   return database;
 }
 
-export function checkDatabase() {
-  storage().prepare('SELECT id FROM listings LIMIT 1').get();
+export async function checkDatabase() {
+  const database = storage();
+  await database.prepare('SELECT id FROM accounts LIMIT 1').get();
+  return database.dialect || 'sqlite';
 }
 
 export function createDemoStorage() {
@@ -102,15 +115,15 @@ function tokenFrom(req) {
 
 function account(row) {
   if (!row) return null;
-  return { id: row.id, phone: row.phone, role: row.role, joined: row.joined, profile: JSON.parse(row.profile) };
+  return { id: row.id, phone: row.google_sub ? '' : row.phone, role: row.role, joined: row.joined, profile: JSON.parse(row.profile) };
 }
 
-export function currentAccount(req) {
+export async function currentAccount(req) {
   const demo = demoScope.getStore();
   if (demo) return { ...account(demo.prepare('SELECT * FROM accounts WHERE id=?').get(1)), demo: true };
   const token = tokenFrom(req);
   if (!token) return null;
-  return account(storage().prepare('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.owner WHERE s.token=? AND s.expires>?').get(digest(token), now()));
+  return account(await storage().prepare('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.owner WHERE s.token=? AND s.expires>?').get(digest(token), now()));
 }
 
 export function demoBuyer() {
@@ -118,8 +131,8 @@ export function demoBuyer() {
   return demo && account(demo.prepare('SELECT * FROM accounts WHERE id=?').get(2));
 }
 
-export function requireAccount(req, role) {
-  const user = currentAccount(req);
+export async function requireAccount(req, role) {
+  const user = await currentAccount(req);
   if (!user) throw fault(401, 'Sign in required');
   if (role && user.role !== role) throw fault(403, 'Action unavailable for this account');
   return user;
@@ -127,7 +140,7 @@ export function requireAccount(req, role) {
 
 function writeCookie(req, res, value, expiry) {
   const secure = req.socket.encrypted || process.env.KARIGAR_HTTPS === '1';
-  res.setHeader('Set-Cookie', `${sessionCookie}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${expiry}${secure ? '; Secure' : ''}`);
+  res.appendHeader('Set-Cookie', `${sessionCookie}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${expiry}${secure ? '; Secure' : ''}`);
 }
 
 export async function authenticate(req, res, body, register) {
@@ -137,7 +150,7 @@ export async function authenticate(req, res, body, register) {
     throw fault(400, 'Invalid phone or password');
   }
   const database = storage();
-  let row = database.prepare('SELECT * FROM accounts WHERE phone=?').get(phone);
+  let row = await database.prepare('SELECT * FROM accounts WHERE phone=?').get(phone);
   if (register) {
     const name = field(body.name, 120);
     if (!name || !['seller', 'buyer'].includes(body.role)) throw fault(400, 'Name and role are required');
@@ -146,40 +159,62 @@ export async function authenticate(req, res, body, register) {
     const secret = Buffer.from(await derive(password, salt, 64)).toString('hex');
     const profile = { shopName: name, contactNumber: phone, location: '', gstNumber: '', tagline: '' };
     try {
-      database.prepare('INSERT INTO accounts (phone,password,role,profile,joined) VALUES (?,?,?,?,?)')
+      await database.prepare('INSERT INTO accounts (phone,password,role,profile,joined) VALUES (?,?,?,?,?)')
         .run(phone, `${salt}:${secret}`, body.role, JSON.stringify(profile), new Date().toISOString());
     } catch (error) {
-      if (database.prepare('SELECT id FROM accounts WHERE phone=?').get(phone)) throw fault(409, 'Account already exists');
+      if (await database.prepare('SELECT id FROM accounts WHERE phone=?').get(phone)) throw fault(409, 'Account already exists');
       throw error;
     }
-    row = database.prepare('SELECT * FROM accounts WHERE phone=?').get(phone);
+    row = await database.prepare('SELECT * FROM accounts WHERE phone=?').get(phone);
   } else {
     const [salt, secret] = (row?.password || `${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
     const computed = Buffer.from(await derive(password, salt, 64));
     if (!timingSafeEqual(Buffer.from(secret, 'hex'), computed) || !row) throw fault(401, 'Invalid credentials');
   }
+  return startSession(req, res, database, row);
+}
+
+export async function authenticateGoogle(req, res, identity, role) {
+  const database = storage();
+  const find = database.prepare('SELECT * FROM accounts WHERE google_sub=?');
+  let row = await find.get(identity.sub);
+  if (!row) {
+    const profile = { shopName: field(identity.name, 120) || identity.email.split('@')[0], contactNumber: '', location: '', gstNumber: '', tagline: '' };
+    try {
+      await database.prepare('INSERT INTO accounts (phone,password,role,profile,joined,google_sub,email) VALUES (?,?,?,?,?,?,?)')
+        .run(`google:${digest(identity.sub)}`, '', role, JSON.stringify(profile), new Date().toISOString(), identity.sub, identity.email);
+    } catch (error) {
+      if (!await find.get(identity.sub)) throw error;
+    }
+    row = await find.get(identity.sub);
+  }
+  if (row.email !== identity.email) await database.prepare('UPDATE accounts SET email=? WHERE id=?').run(identity.email, row.id);
+  return startSession(req, res, database, row);
+}
+
+async function startSession(req, res, database, row) {
   const token = randomBytes(32).toString('hex');
-  database.prepare('DELETE FROM sessions WHERE expires<=?').run(now());
+  await database.prepare('DELETE FROM sessions WHERE expires<=?').run(now());
   const previous = tokenFrom(req);
-  if (previous) database.prepare('DELETE FROM sessions WHERE token=?').run(digest(previous));
-  database.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(token), row.id, now() + week);
+  if (previous) await database.prepare('DELETE FROM sessions WHERE token=?').run(digest(previous));
+  await database.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(token), row.id, now() + week);
   writeCookie(req, res, token, week);
   return account(row);
 }
 
-export function logout(req, res) {
+export async function logout(req, res) {
   const token = tokenFrom(req);
-  if (token) storage().prepare('DELETE FROM sessions WHERE token=?').run(digest(token));
+  if (token) await storage().prepare('DELETE FROM sessions WHERE token=?').run(digest(token));
   writeCookie(req, res, '', 0);
 }
 
-export function updateProfile(user, input) {
+export async function updateProfile(user, input) {
   const profile = {
     shopName: field(input.shopName, 120), contactNumber: field(input.contactNumber, 40),
     location: field(input.location, 150), gstNumber: field(input.gstNumber, 30), tagline: field(input.tagline, 240),
   };
   if (!profile.shopName) throw fault(400, 'Shop name required');
-  storage().prepare('UPDATE accounts SET profile=? WHERE id=?').run(JSON.stringify(profile), user.id);
+  await storage().prepare('UPDATE accounts SET profile=? WHERE id=?').run(JSON.stringify(profile), user.id);
   return { ...user, profile };
 }
 
@@ -195,14 +230,13 @@ function listingImage(id) {
   return `/api${demoScope.getStore() ? '/demo' : ''}/catalog/${id}/photo`;
 }
 
-export function catalog(user) {
+export async function catalog(user) {
   const database = storage();
-  const fields = `SELECT l.id,l.status,l.details,json_extract(a.profile,'$.shopName') AS shopName,
-    json_extract(a.profile,'$.location') AS location FROM listings l JOIN accounts a ON a.id=l.owner`;
-  const rows = user
+  const fields = 'SELECT l.id,l.status,l.details,a.profile FROM listings l JOIN accounts a ON a.id=l.owner';
+  const rows = await (user
     ? database.prepare(`${fields} WHERE l.owner=? AND l.status<>'Deleted' ORDER BY l.created DESC`).all(user.id)
-    : database.prepare(`${fields} WHERE l.status='Active' ORDER BY l.created DESC LIMIT 250`).all();
-  return rows.map(publicListing);
+    : database.prepare(`${fields} WHERE l.status='Active' ORDER BY l.created DESC LIMIT 250`).all());
+  return rows.map((row) => publicListing({ ...JSON.parse(row.profile), ...row }));
 }
 
 function reference(type, owner, key, length) {
@@ -211,9 +245,9 @@ function reference(type, owner, key, length) {
   return digest([type, owner, key].join('/')).slice(0, length);
 }
 
-export function saveListing(user, input, id, image) {
+export async function saveListing(user, input, id, image) {
   const database = storage();
-  const existing = id ? database.prepare("SELECT status,details FROM listings WHERE id=? AND owner=? AND status<>'Deleted'").get(id, user.id) : null;
+  const existing = id ? await database.prepare("SELECT status,details FROM listings WHERE id=? AND owner=? AND status<>'Deleted'").get(id, user.id) : null;
   if (id && !existing) throw fault(404, 'Listing not found');
   const current = existing ? JSON.parse(existing.details) : {};
   const details = {
@@ -227,20 +261,20 @@ export function saveListing(user, input, id, image) {
     throw fault(400, 'Invalid listing details');
   }
   if (existing) {
-    const updated = database.prepare("UPDATE listings SET status=?,details=? WHERE id=? AND owner=? AND status<>'Deleted'")
+    const updated = await database.prepare("UPDATE listings SET status=?,details=? WHERE id=? AND owner=? AND status<>'Deleted'")
       .run(status, JSON.stringify(details), id, user.id);
     if (!updated.changes) throw fault(404, 'Listing not found');
   } else {
     if (!image) throw fault(400, 'Listing photo required');
     id = reference('listing', user.id, input.requestKey, 24);
-    if (demoScope.getStore() && database.prepare("SELECT count(*) AS count FROM listings WHERE status<>'Deleted'").get().count >= 16
-      && !database.prepare('SELECT id FROM listings WHERE id=?').get(id)) {
+    if (demoScope.getStore() && (await database.prepare("SELECT count(*) AS count FROM listings WHERE status<>'Deleted'").get()).count >= 16
+      && !await database.prepare('SELECT id FROM listings WHERE id=?').get(id)) {
       throw fault(429, 'Demo listing limit reached');
     }
-    const inserted = database.prepare('INSERT INTO listings VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+    const inserted = await database.prepare(insertSql(database, 'INSERT INTO listings VALUES (?,?,?,?,?,?,?)'))
       .run(id, user.id, status, image.bytes, image.mime, JSON.stringify(details), new Date().toISOString());
     if (!inserted.changes) {
-      const stored = database.prepare('SELECT id,status,details FROM listings WHERE id=? AND owner=?').get(id, user.id);
+      const stored = await database.prepare('SELECT id,status,details FROM listings WHERE id=? AND owner=?').get(id, user.id);
       if (!stored || stored.status === 'Deleted') throw fault(409, 'Listing reference already used');
       return publicListing({ ...stored, ...user.profile });
     }
@@ -248,9 +282,13 @@ export function saveListing(user, input, id, image) {
   return publicListing({ id, status, details: JSON.stringify(details), ...user.profile });
 }
 
-export function deleteListing(user, id) {
+function insertSql(database, sql) {
+  return database.dialect === 'mysql' ? sql : `${sql} ON CONFLICT(id) DO NOTHING`;
+}
+
+export async function deleteListing(user, id) {
   // Orders still reference the listing and use its photo in the seller's history.
-  const result = storage().prepare("UPDATE listings SET status='Deleted' WHERE id=? AND owner=?").run(id, user.id);
+  const result = await storage().prepare("UPDATE listings SET status='Deleted' WHERE id=? AND owner=?").run(id, user.id);
   if (!result.changes) throw fault(404, 'Listing not found');
   return { ok: true };
 }
@@ -259,9 +297,9 @@ export function listingPhoto(id, user) {
   return storage().prepare("SELECT image,image_type FROM listings WHERE id=? AND (status='Active' OR owner=?)").get(id, user?.id ?? -1);
 }
 
-export function placeEnquiry(user, body) {
+export async function placeEnquiry(user, body) {
   const database = storage();
-  const listing = database.prepare("SELECT id,owner,details FROM listings WHERE id=? AND status='Active'").get(field(body.listing, 30));
+  const listing = await database.prepare("SELECT id,owner,details FROM listings WHERE id=? AND status='Active'").get(field(body.listing, 30));
   if (!listing) throw fault(404, 'Craft not available');
   if (user.id === listing.owner) throw fault(400, 'This listing belongs to your shop');
   const quantity = Number(body.quantity);
@@ -272,23 +310,23 @@ export function placeEnquiry(user, body) {
   const { title, price } = JSON.parse(listing.details);
   const id = reference('enquiry', user.id, body.requestKey, 12).toUpperCase();
   const details = { title, quantity, amount: quantity * price, name, contact, note };
-  const inserted = database.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?,?,NULL) ON CONFLICT(id) DO NOTHING')
+  const inserted = await database.prepare(insertSql(database, 'INSERT INTO orders VALUES (?,?,?,?,?,?,?,NULL)'))
     .run(id, listing.id, listing.owner, user.id, 'Pending', JSON.stringify(details), new Date().toISOString());
-  if (!inserted.changes && !database.prepare('SELECT id FROM orders WHERE id=? AND buyer=? AND listing=?').get(id, user.id, listing.id)) {
+  if (!inserted.changes && !await database.prepare('SELECT id FROM orders WHERE id=? AND buyer=? AND listing=?').get(id, user.id, listing.id)) {
     throw fault(409, 'Enquiry reference already used');
   }
   return { id };
 }
 
-export function getOrders(user) {
-  return storage().prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE seller=? ORDER BY created DESC').all(user.id)
+export async function getOrders(user) {
+  return (await storage().prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE seller=? ORDER BY created DESC').all(user.id))
     .map(({ details, ...row }) => ({ ...row, ...JSON.parse(details), image: listingImage(row.listing) }));
 }
 
-export function updateOrder(user, id, status) {
+export async function updateOrder(user, id, status) {
   const from = { Shipped: 'Pending', Delivered: 'Shipped' }[status];
   if (!from) throw fault(400, 'Invalid order status');
-  const result = storage().prepare('UPDATE orders SET status=?,delivered=? WHERE id=? AND seller=? AND status=?')
+  const result = await storage().prepare('UPDATE orders SET status=?,delivered=? WHERE id=? AND seller=? AND status=?')
     .run(status, status === 'Delivered' ? new Date().toISOString() : null, id, user.id, from);
   if (!result.changes) throw fault(409, 'Order status could not change');
   return getOrders(user);

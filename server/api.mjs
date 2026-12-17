@@ -2,8 +2,10 @@ import { closeDemo, demoSession, openDemo } from './demo.mjs';
 import sharp from 'sharp';
 import { enhanceImage } from './image.mjs';
 import { chat, draft, imageTypes, mediaData, synthesize, transcribe } from './providers.mjs';
+import { googleAuth } from './google.mjs';
+import { mysqlStorage } from './mysql.mjs';
 import {
-  authenticate, catalog, checkDatabase, currentAccount, deleteListing, demoBuyer, fault, getOrders, inDemoStorage, listingPhoto, logout, placeEnquiry,
+  authenticate, catalog, checkDatabase, currentAccount, deleteListing, demoBuyer, fault, getOrders, inDatabase, inDemoStorage, listingPhoto, logout, placeEnquiry,
   requireAccount, saveListing, updateOrder, updateProfile,
 } from './store.mjs';
 
@@ -61,10 +63,9 @@ function media(res, type, bytes) {
   res.end(bytes);
 }
 
-function studioContext(user) {
+async function studioContext(user) {
   if (user?.role === 'seller') {
-    const listings = catalog(user);
-    const orders = getOrders(user);
+    const [listings, orders] = await Promise.all([catalog(user), getOrders(user)]);
     const profile = user.profile;
     return {
       type: user.demo ? 'sample workshop' : 'seller', shop: profile.shopName, location: profile.location, bio: profile.tagline,
@@ -84,10 +85,16 @@ function studioContext(user) {
 }
 
 export function apiMiddleware(env) {
-  return async function api(req, res, next) {
+  const mysql = env.KARIGAR_MYSQL_URL ? mysqlStorage(env) : null;
+  const google = googleAuth(env);
+  return function api(req, res, next) {
     const url = new URL(req.url, 'http://local');
     let path = url.pathname;
     if (!path.startsWith('/api/')) return next();
+    return inDatabase(mysql, () => handle(req, res, url, path));
+  };
+
+  async function handle(req, res, url, path) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const isGet = req.method === 'GET';
     try {
@@ -97,8 +104,11 @@ export function apiMiddleware(env) {
       }
       const isDemo = path === '/api/demo' || path.startsWith('/api/demo/');
       if (isGet && path === '/api/health') {
-        checkDatabase();
-        return reply(res, { ok: true });
+        return reply(res, { ok: true, database: await checkDatabase() });
+      }
+      if (isGet && ['/api/auth/google', '/api/auth/google/callback'].includes(path)) {
+        if (!google) throw fault(404, 'Google sign-in is unavailable');
+        return await google(req, res, url);
       }
       if (!isDemo) return await dispatch();
       if (env.KARIGAR_DEMO === '0') throw fault(404, 'Demo is disabled');
@@ -108,7 +118,7 @@ export function apiMiddleware(env) {
           throttle(req, 'demo-entry', 8, 600_000);
           entry = openDemo(req, res, env);
         }
-        return inDemoStorage(entry.database, () => reply(res, { user: currentAccount(req) }));
+        return await inDemoStorage(entry.database, async () => reply(res, { user: await currentAccount(req) }));
       }
       if (path === '/api/demo/logout' && req.method === 'POST') {
         closeDemo(req, res, env);
@@ -127,53 +137,53 @@ export function apiMiddleware(env) {
         if (isGet && path === '/api/ai/status') {
           return reply(res, { configured: { groq: Boolean(env.GROQ_API_KEY), gemini: Boolean(env.GEMINI_API_KEY) }, photo: 'local-u2netp' });
         }
-        if (isGet && path === '/api/session') return reply(res, { user: currentAccount(req), demo: env.KARIGAR_DEMO !== '0' });
-        if (isGet && path === '/api/catalog') return reply(res, catalog());
+        if (isGet && path === '/api/session') return reply(res, { user: await currentAccount(req), demo: env.KARIGAR_DEMO !== '0', google: Boolean(google) });
+        if (isGet && path === '/api/catalog') return reply(res, await catalog());
         if (isGet && photoId) {
-          const photo = listingPhoto(photoId, currentAccount(req));
+          const photo = await listingPhoto(photoId, await currentAccount(req));
           if (!photo) throw fault(404, 'Photo not found');
           return media(res, photo.image_type, photo.image);
         }
-        if (isGet && path === '/api/listings') return reply(res, catalog(requireAccount(req, 'seller')));
-        if (isGet && path === '/api/orders') return reply(res, getOrders(requireAccount(req, 'seller')));
+        if (isGet && path === '/api/listings') return reply(res, await catalog(await requireAccount(req, 'seller')));
+        if (isGet && path === '/api/orders') return reply(res, await getOrders(await requireAccount(req, 'seller')));
         if (req.method === 'POST' && ['/api/login', '/api/register'].includes(path)) {
           throttle(req, 'account-access', 18, 600_000);
           return reply(res, { user: await authenticate(req, res, await body(req), path === '/api/register') });
         }
         if (req.method === 'POST' && path === '/api/logout') {
-          logout(req, res);
+          await logout(req, res);
           return reply(res, { ok: true });
         }
         if (req.method === 'PATCH' && path === '/api/profile') {
-          const user = requireAccount(req, 'seller');
-          return reply(res, { user: updateProfile(user, await body(req)) });
+          const user = await requireAccount(req, 'seller');
+          return reply(res, { user: await updateProfile(user, await body(req)) });
         }
         if (req.method === 'POST' && path === '/api/listings') {
-          const user = requireAccount(req, 'seller');
+          const user = await requireAccount(req, 'seller');
           throttle(req, 'publish', 24, 60_000);
           const input = await body(req, 15 * MB);
           const { bytes } = mediaData(input.image, imageTypes, 10 * MB);
           const image = await sharp(bytes, { limitInputPixels: 44_000_000 }).rotate()
             .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).webp({ quality: 88 }).toBuffer()
             .catch(() => { throw fault(422, 'Invalid product photo'); });
-          return reply(res, saveListing(user, input, null, { bytes: image, mime: 'image/webp' }), 201);
+          return reply(res, await saveListing(user, input, null, { bytes: image, mime: 'image/webp' }), 201);
         }
         if (req.method === 'PATCH' && listing) {
-          const user = requireAccount(req, 'seller');
-          return reply(res, saveListing(user, await body(req), listing));
+          const user = await requireAccount(req, 'seller');
+          return reply(res, await saveListing(user, await body(req), listing));
         }
         if (req.method === 'DELETE' && listing) {
-          return reply(res, deleteListing(requireAccount(req, 'seller'), listing));
+          return reply(res, await deleteListing(await requireAccount(req, 'seller'), listing));
         }
         if (req.method === 'POST' && path === '/api/enquiries') {
-          const user = demoBuyer() || requireAccount(req);
+          const user = demoBuyer() || await requireAccount(req);
           throttle(req, 'enquiry', 15, 60_000);
-          return reply(res, placeEnquiry(user, await body(req)), 201);
+          return reply(res, await placeEnquiry(user, await body(req)), 201);
         }
         if (req.method === 'PATCH' && orderId) {
-          const user = requireAccount(req, 'seller');
+          const user = await requireAccount(req, 'seller');
           const input = await body(req);
-          return reply(res, updateOrder(user, orderId, input.status));
+          return reply(res, await updateOrder(user, orderId, input.status));
         }
         if ((req.method === 'POST' || isGet) && path === '/api/tts') {
           throttle(req, 'tts', 90, 60_000);
@@ -183,10 +193,10 @@ export function apiMiddleware(env) {
           return media(res, audio.mime, audio.bytes);
         }
         if (req.method === 'POST' && ['/api/ai/chat', '/api/ai/draft', '/api/speech/transcribe', '/api/image/enhance'].includes(path)) {
-          const user = currentAccount(req);
+          const user = await currentAccount(req);
           if (user?.role !== 'seller') throw fault(403, 'Artisan sign-in required');
           throttle(req, path, path === '/api/image/enhance' ? 16 : 80, 60_000);
-          if (path === '/api/ai/chat') return reply(res, await chat(env, await body(req), studioContext(user)));
+          if (path === '/api/ai/chat') return reply(res, await chat(env, await body(req), await studioContext(user)));
           if (path === '/api/ai/draft') return reply(res, await draft(env, await body(req, MB)));
           if (path === '/api/speech/transcribe') return reply(res, await transcribe(env, await body(req, 8 * MB)));
           const input = await body(req, 15 * MB);
@@ -200,5 +210,5 @@ export function apiMiddleware(env) {
       if (!error.status) console.error('API request failed', path, error.code || error.name);
       if (!res.headersSent) reply(res, { error: error.status ? error.message : 'Service unavailable' }, error.status || 500);
     }
-  };
+  }
 }

@@ -11,7 +11,7 @@ Buyers can browse listings and send an enquiry to the artisan’s order inbox. T
 | Frontend | React 19, JavaScript, Tailwind CSS 4, custom CSS, Lucide React, Lenis |
 | Build and lint | Node.js 24, npm, Vite 8, Oxlint |
 | Backend | Node.js HTTP server, REST API, sirv for static files |
-| Database and sign-in | SQLite via `node:sqlite`, scrypt password hashing, HTTP-only session cookies |
+| Database and sign-in | MySQL via mysql2 or SQLite via node:sqlite, Google OpenID Connect, scrypt, HTTP-only sessions |
 | Assistant and speech | Groq and Gemini APIs, with browser speech support |
 | Photo processing | Sharp, ONNX Runtime, U²-NetP for background removal |
 | Hosting | Railway with a persistent SQLite volume |
@@ -49,11 +49,34 @@ Deploy the project as a single service with `railway.json`. Attach one persisten
 
 15 interface languages are available, including Urdu in right-to-left layout. Speech relies on the configured providers or a compatible browser voice. The form stays available when a speech provider or browser permission is unavailable. The opening film uses Lenis and respects the device’s reduced-motion setting. Phones and devices requesting reduced data load a smaller version of the scroll clip.
 
+### Google sign-in
+
+Create a Google Auth Platform OAuth client of type **Web application**. Register
+`https://minor-production-a3a0f2a2.up.railway.app/api/auth/google/callback` as an authorized redirect URI.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the web service variables. If using a different domain, set
+`KARIGAR_ORIGIN` to that HTTPS origin and register the callback for that origin. For local testing, register
+`http://127.0.0.1:4173/api/auth/google/callback` and use `KARIGAR_ORIGIN=http://127.0.0.1:4173`.
+The sign-in link appears after these settings are active. First-time Google users get a separate account
+with their chosen buyer or artisan role. Returning Google users keep their existing role.
+
+### Move the live database to MySQL
+
+1. Back up the SQLite volume and keep it attached. Create a private MySQL service in the same Railway environment.
+2. On the web service set `KARIGAR_MYSQL_URL=${{MySQL.MYSQL_URL}}`, using the exact name of the MySQL service.
+   Set `KARIGAR_SQLITE_MIGRATE=1` in the same deployment to copy the existing data into an empty MySQL database.
+   The server reads the SQLite source without modifying it and commits the import as a single transaction.
+3. Keep writes paused during the cutover. Check that `/api/health` reports `"database":"mysql"`, then resume writes.
+   Keep the original volume and its backup. After the import succeeds, the migration flag can be removed.
+4. Open the MySQL service in Railway and select **Database → accounts** to view records. Google accounts
+   have an `email` and `google_sub`. Phone registrations use the `phone` field.
+
+For an external TLS-enabled MySQL server, use its connection URL and set `KARIGAR_MYSQL_TLS=1`.
+
 ## API routes
 
 | Feature | Routes |
 | --- | --- |
-| Session and accounts | GET /api/session, POST /api/register, POST /api/login, POST /api/logout |
+| Session and accounts | GET /api/session, POST /api/register, POST /api/login, POST /api/logout, GET /api/auth/google and /api/auth/google/callback |
 | Demo session | POST /api/demo, POST /api/demo/logout. Demo catalogue, seller, order and assistant requests use the /api/demo prefix. |
 | Seller workspace | GET and POST /api/listings, PATCH and DELETE /api/listings/:id, PATCH /api/profile |
 | Buyer catalogue | GET /api/catalog, GET /api/catalog/:id/photo, POST /api/enquiries |

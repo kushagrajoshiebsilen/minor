@@ -6,8 +6,10 @@ import { apiMiddleware } from './api.mjs';
 const onRailway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
 if (onRailway) {
   const mount = process.env.RAILWAY_VOLUME_MOUNT_PATH;
-  if (!mount) throw new Error('Attach a persistent Railway volume before starting KarigarBazaar.');
-  process.env.KARIGAR_DATABASE ||= join(mount, 'karigar.sqlite');
+  if (!mount && (!process.env.KARIGAR_MYSQL_URL || process.env.KARIGAR_SQLITE_MIGRATE === '1')) {
+    throw new Error('Attach the persistent Railway volume before starting KarigarBazaar.');
+  }
+  if (mount) process.env.KARIGAR_DATABASE ||= join(mount, 'karigar.sqlite');
   process.env.KARIGAR_HTTPS ||= '1';
   if (process.env.RAILWAY_PUBLIC_DOMAIN) process.env.KARIGAR_ORIGIN ||= `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`;
 }
