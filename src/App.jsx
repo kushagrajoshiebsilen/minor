@@ -81,7 +81,8 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('kb_v2_lang', language);
     document.documentElement.lang = getLanguageMeta(language).speechCode;
-    document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
+    document.documentElement.dir = 'ltr';
+    document.documentElement.dataset.textDirection = language === 'ur' ? 'rtl' : 'ltr';
   }, [language]);
 
   useEffect(() => {

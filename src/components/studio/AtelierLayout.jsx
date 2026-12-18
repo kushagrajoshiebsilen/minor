@@ -1,5 +1,5 @@
 ﻿import {
-  ArrowRight, BarChart3, Bell, Box, ChevronDown, Home, Search, ShoppingBag, Store, UserRound,
+  ArrowRight, BarChart3, Bell, Box, Check, ChevronDown, Headset, Home, Languages, LogOut, Search, ShoppingBag, Store, UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
@@ -9,17 +9,10 @@ import './atelier-pages.css';
 
 export const atelierMedia = `${import.meta.env.BASE_URL}media/atelier/`;
 
-export function LanguageSelect({ language, setLanguage, label }) {
-  return <label className="atelier-language">{label}
-    <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-      {SUPPORTED_LANGUAGES.map(({ code, nativeName }) => <option key={code} value={code}>{nativeName}</option>)}
-    </select>
-  </label>;
-}
-
 export function AtelierHeader({ active, language, setLanguage, onNavigate, onSearch, onPending, onBazaar, onLogout, onHome, pending }) {
   const t = studioCopy(language);
   const [menu, setMenu] = useState(null);
+  const [languagesOpen, setLanguagesOpen] = useState(true);
   const [query, setQuery] = useState('');
   const toolbar = useRef(null);
   const search = useRef(null);
@@ -87,12 +80,26 @@ export function AtelierHeader({ active, language, setLanguage, onNavigate, onSea
         </div>
       </form>}
       {menu === 'account' && <div className="atelier-popover atelier-account-menu">
+        <div className="atelier-account-heading">
+          <span className="atelier-account-avatar"><UserRound aria-hidden="true" /></span>
+          <div><strong dir="auto">{language === 'en' ? 'My Account' : t.account}</strong><small dir="auto">{t.profileIntro}</small></div>
+        </div>
+        <div className="atelier-account-body">
         {onNavigate && <>
-          <button type="button" onClick={() => action(() => onNavigate('profile'))}>{t.navProfile}</button>
-          <button type="button" onClick={() => action(() => onNavigate('support'))}>{t.navSupport}</button>
+          <button className="atelier-account-row" type="button" onClick={() => action(() => onNavigate('profile'))}><UserRound aria-hidden="true" /><span dir="auto">{t.navProfile}</span></button>
+          <button className="atelier-account-row" type="button" onClick={() => action(() => onNavigate('support'))}><Headset aria-hidden="true" /><span dir="auto">{t.navSupport}</span></button>
         </>}
-        <LanguageSelect language={language} setLanguage={(value) => action(() => setLanguage(value))} label={t.language} />
-        {onLogout && <button type="button" onClick={onLogout}>{t.signOut}</button>}
+        <button className="atelier-account-row atelier-language-toggle" type="button" aria-expanded={languagesOpen}
+          onClick={() => setLanguagesOpen((open) => !open)}><Languages aria-hidden="true" /><span dir="auto">{t.language}</span><ChevronDown aria-hidden="true" /></button>
+        {languagesOpen && <div className="atelier-language-grid" role="group" aria-label={t.language}>
+          {SUPPORTED_LANGUAGES.map(({ code, name, nativeName }) => <button key={code} type="button" aria-pressed={language === code}
+            onClick={() => setLanguage(code)}>
+            <span>{name}{nativeName !== name && <small dir="auto">{nativeName}</small>}</span>
+            {language === code && <Check aria-hidden="true" />}
+          </button>)}
+        </div>}
+        {onLogout && <button className="atelier-account-row" type="button" onClick={() => action(onLogout)}><LogOut aria-hidden="true" /><span dir="auto">{t.signOut}</span></button>}
+        </div>
       </div>}
     </div>
   </header>;
