@@ -11,6 +11,12 @@ if (onRailway) {
   }
   if (mount) process.env.KARIGAR_DATABASE ||= join(mount, 'karigar.sqlite');
   process.env.KARIGAR_HTTPS ||= '1';
+
+  // These public values belong to the Google client registered for this production site.
+  if (process.env.RAILWAY_ENVIRONMENT_ID === '29ac42b6-ff31-48e5-bed7-b72d03834f14') {
+    process.env.KARIGAR_ORIGIN ||= 'https://minor-production-a3a0f2a2.up.railway.app';
+    process.env.GOOGLE_CLIENT_ID ||= '111869397925-r58jcqdobjgd3vitop0nkri9nmthvtq6.apps.googleusercontent.com';
+  }
   if (process.env.RAILWAY_PUBLIC_DOMAIN) process.env.KARIGAR_ORIGIN ||= `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`;
 }
 
