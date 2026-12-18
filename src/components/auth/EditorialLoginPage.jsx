@@ -63,7 +63,7 @@ export default function EditorialLoginPage({ onLoginSuccess, onNavigateHome, lan
                 <label className="atelier-button"><input type="radio" name="role" value="buyer" checked={role === 'buyer'} onChange={() => setRole('buyer')} /><UserRound />{t.buyer}</label>
               </div>
             </fieldset>
-            <label className="atelier-field">{role === 'seller' ? t.shopName : t.customerName}<input required value={name} autoComplete="name" maxLength="120" onChange={(event) => setName(event.target.value)} /></label>
+            <label className="atelier-field">{t.customerName}<input required value={name} autoComplete="name" maxLength="120" onChange={(event) => setName(event.target.value)} /></label>
           </>}
           <label className="atelier-field">{t.phone}<input autoComplete="tel" type="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} maxLength="20" /></label>
           <label className="atelier-field">{t.password}<input type={showPassword ? 'text' : 'password'} minLength="8" maxLength="128" value={password}

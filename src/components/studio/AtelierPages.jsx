@@ -88,7 +88,7 @@ export function Profile({ t, profile, totalListings, user, date, onSave, onSpeak
     <div className="atelier-profile-grid">
       <section className="atelier-panel atelier-profile-card">
         <div className="atelier-profile-emblem">{!user.demo ? <UserRound aria-hidden="true" /> : <img src={atelierMedia + 'kantha.webp'} alt="" />}</div>
-        <h2>{profile.shopName}</h2>
+        <h2>{profile.name || profile.shopName}</h2>
         {user.demo && <span className="atelier-order-status is-delivered">{t.sample}</span>}
         {profile.tagline && <p>{profile.tagline}</p>}
         <button className="atelier-button" type="button" onClick={() => { setDraft(profile); setEditing(!editing); }}><Edit3 />{t.editProfile}</button>

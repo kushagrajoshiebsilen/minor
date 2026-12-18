@@ -157,7 +157,7 @@ export async function authenticate(req, res, body, register) {
     if (row) throw fault(409, 'Account already exists');
     const salt = randomBytes(16).toString('hex');
     const secret = Buffer.from(await derive(password, salt, 64)).toString('hex');
-    const profile = { shopName: name, contactNumber: phone, location: '', gstNumber: '', tagline: '' };
+    const profile = { name, shopName: name, contactNumber: phone, location: '', gstNumber: '', tagline: '' };
     try {
       await database.prepare('INSERT INTO accounts (phone,password,role,profile,joined) VALUES (?,?,?,?,?)')
         .run(phone, `${salt}:${secret}`, body.role, JSON.stringify(profile), new Date().toISOString());
@@ -177,9 +177,10 @@ export async function authenticate(req, res, body, register) {
 export async function authenticateGoogle(req, res, identity, role) {
   const database = storage();
   const find = database.prepare('SELECT * FROM accounts WHERE google_sub=?');
+  const name = field(identity.name, 120) || field(identity.email.split('@')[0], 120);
   let row = await find.get(identity.sub);
   if (!row) {
-    const profile = { shopName: field(identity.name, 120) || identity.email.split('@')[0], contactNumber: '', location: '', gstNumber: '', tagline: '' };
+    const profile = { name, shopName: name, contactNumber: '', location: '', gstNumber: '', tagline: '' };
     try {
       await database.prepare('INSERT INTO accounts (phone,password,role,profile,joined,google_sub,email) VALUES (?,?,?,?,?,?,?)')
         .run(`google:${digest(identity.sub)}`, '', role, JSON.stringify(profile), new Date().toISOString(), identity.sub, identity.email);
@@ -189,6 +190,13 @@ export async function authenticateGoogle(req, res, identity, role) {
     row = await find.get(identity.sub);
   }
   if (row.email !== identity.email) await database.prepare('UPDATE accounts SET email=? WHERE id=?').run(identity.email, row.id);
+  const profile = JSON.parse(row.profile);
+  if (!profile.name || !profile.shopName) {
+    const previous = row.profile;
+    row.profile = JSON.stringify({ ...profile, name: profile.name || name, shopName: profile.shopName || name });
+    const updated = await database.prepare('UPDATE accounts SET profile=? WHERE id=? AND profile=?').run(row.profile, row.id, previous);
+    if (!updated.changes) row = await find.get(identity.sub);
+  }
   return startSession(req, res, database, row);
 }
 
@@ -210,6 +218,7 @@ export async function logout(req, res) {
 
 export async function updateProfile(user, input) {
   const profile = {
+    name: field(input.name, 120) || user.profile.name || user.profile.shopName,
     shopName: field(input.shopName, 120), contactNumber: field(input.contactNumber, 40),
     location: field(input.location, 150), gstNumber: field(input.gstNumber, 30), tagline: field(input.tagline, 240),
   };

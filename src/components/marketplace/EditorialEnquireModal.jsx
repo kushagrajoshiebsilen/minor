@@ -5,7 +5,7 @@ import { request } from '../../utils/api';
 
 export default function EditorialEnquireModal({ item, onClose, onLogin, user, language }) {
   const t = studioCopy(language);
-  const [name, setName] = useState(user?.demo ? 'Demo Buyer' : user?.profile.shopName || '');
+  const [name, setName] = useState(user?.demo ? 'Demo Buyer' : user?.profile.name || user?.profile.shopName || '');
   const [contact, setContact] = useState(user?.demo ? 'demo-buyer@example.test' : user?.phone || '');
   const [quantity, setQuantity] = useState('1');
   const [note, setNote] = useState('');

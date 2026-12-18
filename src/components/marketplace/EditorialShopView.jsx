@@ -17,6 +17,7 @@ export default function EditorialShopView({ products, onEnquire, language, setLa
   return <div className="atelier atelier-workshop atelier-bazaar">
     <div className="atelier-workshop-background" aria-hidden="true" />
     <AtelierHeader active="bazaar" language={language} setLanguage={setLanguage} onHome={onNavigateHome} onBazaar={() => setFilter('All')} onLogout={user ? onLogout : undefined} />
+    {user && !user.demo && <div className="atelier-content"><strong>{user.profile.name || user.profile.shopName}</strong></div>}
     {user?.demo && <div className="atelier-demo-bar"><strong>{t.sample}</strong><button type="button" onClick={onLogout}>{t.demoExit}</button></div>}
     <main className="atelier-content">
       <AtelierHeading title={t.bazaar} description={t.marketplaceIntro}>
