@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { backup, DatabaseSync } from 'node:sqlite';
 import mysql from 'mysql2/promise';
 
 const definitions = [
@@ -34,21 +34,28 @@ async function migrate(pool, file) {
     if (lock.acquired !== 1) throw new Error('Could not lock the MySQL migration');
     const [completed] = await connection.execute('SELECT id FROM app_migrations WHERE id=?', [key]);
     if (completed.length) return;
+    const snapshot = `${file}.pre-mysql-${Date.now()}.sqlite`;
+    await backup(source, snapshot);
+    console.log('SQLite backup complete:', snapshot);
     source.exec('BEGIN');
     await connection.beginTransaction();
+    const counts = {};
     for (const [table, columns] of definitions) {
       const [existing] = await connection.query(`SELECT 1 FROM ${table} LIMIT 1`);
       if (existing.length) throw new Error('The MySQL migration requires an empty target');
       const statement = `INSERT INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`;
+      counts[table] = 0;
       for (const row of source.prepare(`SELECT * FROM ${table}`).iterate()) {
         await connection.execute(statement, columns.map((column) => {
           const value = row[column];
           return value instanceof Uint8Array ? Buffer.from(value) : value ?? null;
         }));
+        counts[table]++;
       }
     }
     await connection.execute('INSERT INTO app_migrations (id) VALUES (?)', [key]);
     await connection.commit();
+    console.log('SQLite data migrated to MySQL:', JSON.stringify(counts));
   } catch (error) {
     await connection.rollback();
     throw error;
