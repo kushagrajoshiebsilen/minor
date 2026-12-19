@@ -57,12 +57,6 @@ function initializeStorage(file) {
       status TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL, delivered TEXT
     );
     CREATE INDEX IF NOT EXISTS orders_seller ON orders(seller);
-    CREATE TABLE IF NOT EXISTS catalog_orders (
-      id TEXT PRIMARY KEY, listing TEXT NOT NULL,
-      buyer INTEGER NOT NULL REFERENCES accounts(id),
-      status TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS catalog_orders_buyer ON catalog_orders(buyer);
   `);
   const columns = database.prepare('PRAGMA table_info(accounts)').all();
   if (!columns.some(({ name }) => name === 'google_sub')) database.exec('ALTER TABLE accounts ADD COLUMN google_sub TEXT');
@@ -252,7 +246,7 @@ export async function catalog(user) {
   const database = storage();
   const fields = 'SELECT l.id,l.status,l.details,a.profile FROM listings l JOIN accounts a ON a.id=l.owner';
   const rows = await (user
-    ? database.prepare(`${fields} WHERE l.owner=? AND l.status<>'Deleted' ORDER BY l.created DESC`).all(user.id)
+    ? database.prepare(`${fields} WHERE l.owner=? AND l.status IN ('Active','Paused') ORDER BY l.created DESC`).all(user.id)
     : database.prepare(`${fields} WHERE l.status='Active' ORDER BY l.created DESC LIMIT 250`).all());
   return rows.map((row) => publicListing({ ...JSON.parse(row.profile), ...row }));
 }
@@ -338,7 +332,10 @@ export async function placeEnquiry(user, body) {
 
 export async function getOrders(user) {
   return (await storage().prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE seller=? ORDER BY created DESC').all(user.id))
-    .map(({ details, ...row }) => ({ ...row, ...JSON.parse(details), image: listingImage(row.listing) }));
+    .map(({ details, ...row }) => {
+      const parsed = JSON.parse(details);
+      return { ...row, ...parsed, image: parsed.image || listingImage(row.listing) };
+    });
 }
 
 export async function updateOrder(user, id, status) {
@@ -348,6 +345,24 @@ export async function updateOrder(user, id, status) {
     .run(status, status === 'Delivered' ? new Date().toISOString() : null, id, user.id, from);
   if (!result.changes) throw fault(409, 'Order status could not change');
   return getOrders(user);
+}
+
+const DEFAULT_ORDER_SELLER_PHONE = '7648806623';
+
+async function ensureCatalogListing(database, sellerId, product) {
+  const listingId = digest('heritage:' + product.id).slice(0, 24);
+  const details = {
+    title: product.name,
+    description: product.description || '',
+    category: product.category || 'Handcrafted',
+    price: product.price,
+    language: 'en-IN',
+    materials: [],
+    image: product.image || '',
+  };
+  await database.prepare(insertSql(database, 'INSERT INTO listings VALUES (?,?,?,?,?,?,?)'))
+    .run(listingId, sellerId, 'Catalogue', Buffer.alloc(0), 'image/webp', JSON.stringify(details), new Date().toISOString());
+  return listingId;
 }
 
 export async function placeCatalogOrder(user, body) {
@@ -361,6 +376,10 @@ export async function placeCatalogOrder(user, body) {
   if (!name || !contact || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
     throw fault(400, 'Invalid order details');
   }
+  const seller = await database.prepare("SELECT id FROM accounts WHERE phone=? AND role='seller' LIMIT 1").get(DEFAULT_ORDER_SELLER_PHONE)
+    || await database.prepare("SELECT id FROM accounts WHERE role='seller' ORDER BY id ASC LIMIT 1").get();
+  if (!seller) throw fault(409, 'No seller account available to receive orders');
+  const listingId = await ensureCatalogListing(database, seller.id, product);
   const id = reference('catalog-order', user.id, body.requestKey, 12).toUpperCase();
   const created = new Date().toISOString();
   const details = {
@@ -373,31 +392,26 @@ export async function placeCatalogOrder(user, body) {
     artisanName: product.artisanName || '',
     location: product.location || '',
     image: product.image || '',
+    source: 'catalog',
   };
-  const inserted = await database.prepare(insertSql(database, 'INSERT INTO catalog_orders VALUES (?,?,?,?,?,?)'))
-    .run(id, product.id, user.id, 'Confirmed', JSON.stringify(details), created);
-  if (!inserted.changes && !await database.prepare('SELECT id FROM catalog_orders WHERE id=? AND buyer=? AND listing=?').get(id, user.id, product.id)) {
+  const inserted = await database.prepare(insertSql(database, 'INSERT INTO orders VALUES (?,?,?,?,?,?,?,NULL)'))
+    .run(id, listingId, seller.id, user.id, 'Pending', JSON.stringify(details), created);
+  if (!inserted.changes && !await database.prepare('SELECT id FROM orders WHERE id=? AND buyer=? AND listing=?').get(id, user.id, listingId)) {
     throw fault(409, 'Order reference already used');
   }
-  return { id, listing: product.id, status: 'Confirmed', source: 'catalog', ...details, created };
+  return { id, listing: listingId, status: 'Pending', ...details, created };
 }
 
 export async function getBuyerOrders(user) {
   const database = storage();
-  const [liveRows, catalogRows] = await Promise.all([
-    database.prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE buyer=? ORDER BY created DESC').all(user.id),
-    database.prepare('SELECT id,listing,status,details,created FROM catalog_orders WHERE buyer=? ORDER BY created DESC').all(user.id),
-  ]);
-  const live = liveRows.map(({ details, ...row }) => ({
-    ...row,
-    ...JSON.parse(details),
-    image: listingImage(row.listing),
-    source: 'live',
-  }));
-  const catalogue = catalogRows.map(({ details, ...row }) => ({
-    ...row,
-    ...JSON.parse(details),
-    source: 'catalog',
-  }));
-  return [...live, ...catalogue].sort((a, b) => (b.created || '').localeCompare(a.created || ''));
+  const rows = await database.prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE buyer=? ORDER BY created DESC').all(user.id);
+  return rows.map(({ details, ...row }) => {
+    const parsed = JSON.parse(details);
+    return {
+      ...row,
+      ...parsed,
+      image: parsed.image || listingImage(row.listing),
+      source: parsed.source || 'live',
+    };
+  });
 }
