@@ -51,18 +51,35 @@
     inset: 0;
     z-index: 1000;
     pointer-events: none;
-    background: #ecdfc4;
+    background: radial-gradient(ellipse at center, #fff4de, #e6c79d);
+    animation: atelier-home-cutout 4.65s both;
   }
-  .atelier-home-reveal video {
+  .atelier-intro-wordmark {
+    width: min(91vw, 74rem);
+    display: grid;
+    isolation: isolate;
+    animation: atelier-ink-settle 4.65s both;
+  }
+  .atelier-intro-wordmark::after {
+    content: '';
+    grid-area: 1 / 1;
+    align-self: end;
+    height: 2px;
+    margin: 0 7%;
+    background: linear-gradient(90deg, transparent, #b56830 17% 83%, transparent);
+    transform-origin: left;
+    animation: atelier-thread-draw 1s 1.75s both;
+  }
+  .atelier-intro-ink {
+    grid-area: 1 / 1;
     display: block;
     width: 100%;
-    height: 100%;
-    min-height: 0;
-    object-fit: contain;
+    height: auto;
+    animation: atelier-ink-draw 1.3s cubic-bezier(.2, .66, .3, 1) var(--ink-delay) both;
   }
-  .atelier-home-reveal.is-opening {
-    animation: atelier-home-cutout .85s cubic-bezier(.55, .04, .25, 1) both;
-  }
+  .atelier-intro-ink.is-clay { --ink-left: 0%; --ink-right: 52%; --ink-delay: .15s; }
+  .atelier-intro-ink.is-indigo { --ink-left: 48%; --ink-right: 37%; --ink-delay: .85s; }
+  .atelier-intro-ink.is-thread { --ink-left: 63%; --ink-right: 0%; --ink-delay: 1.35s; }
   .atelier-intro-skip {
     position: absolute;
     inset-inline-end: clamp(.75rem, 4vw, 2rem);
@@ -72,15 +89,15 @@
 }
 
 @keyframes atelier-home-cutout {
-  0% {
+  0%, 77% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
       50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%);
   }
-  42% {
+  88% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
       34% 34%, 68% 37%, 66% 67%, 32% 64%, 34% 34%);
   }
-  72% {
+  94% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
       14% 16%, 86% 16%, 86% 84%, 14% 84%, 14% 16%);
   }
@@ -89,6 +106,22 @@
       0 0, 100% 0, 100% 100%, 0 100%, 0 0);
     visibility: hidden;
   }
+}
+
+@keyframes atelier-ink-draw {
+  from { clip-path: inset(0 calc(100% - var(--ink-left)) 0 var(--ink-left)); }
+  to { clip-path: inset(0 var(--ink-right) 0 var(--ink-left)); }
+}
+
+@keyframes atelier-ink-settle {
+  0% { transform: translateY(.75rem) scale(.97); }
+  55%, 70% { transform: translateY(0) scale(1); opacity: 1; }
+  82%, 100% { transform: translateY(-1rem) scale(1.04); opacity: 0; }
+}
+
+@keyframes atelier-thread-draw {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: .85; }
 }
 
 .atelier-landing-hero h1 {
