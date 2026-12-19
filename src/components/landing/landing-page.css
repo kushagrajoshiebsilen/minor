@@ -51,12 +51,6 @@
   mask-composite: intersect;
 }
 
-@property --atelier-reveal-opening {
-  syntax: '<length-percentage>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 .atelier-home-reveal { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -68,8 +62,6 @@
     z-index: 1000;
     pointer-events: none;
     background: url('/media/atelier/parchment.webp') repeat, #fae6ca;
-    mask-image: radial-gradient(circle farthest-corner at center,
-      transparent var(--atelier-reveal-opening), #000 calc(var(--atelier-reveal-opening) + 1px));
     animation: atelier-home-cutout 1.5s both;
   }
   .atelier-wordmark-reveal {
@@ -82,9 +74,19 @@
 }
 
 @keyframes atelier-home-cutout {
-  0%, 62% { --atelier-reveal-opening: 0px; }
-  68% { --atelier-reveal-opening: .5rem; }
-  100% { --atelier-reveal-opening: 100%; visibility: hidden; }
+  0%, 56% {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+      50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%);
+  }
+  73% {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+      32% 34%, 68% 34%, 68% 66%, 32% 66%, 32% 34%);
+  }
+  100% {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+      0 0, 100% 0, 100% 100%, 0 100%, 0 0);
+    visibility: hidden;
+  }
 }
 
 @keyframes atelier-wordmark-out { to { opacity: 0; } }
