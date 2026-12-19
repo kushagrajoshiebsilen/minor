@@ -43,20 +43,51 @@
 
 .atelier-wordmark-reveal {
   display: block;
-  width: min(100%, 29rem);
+  width: min(75vw, 36rem);
   height: auto;
-  margin-bottom: .8rem;
   mix-blend-mode: multiply;
   mask-image: linear-gradient(to right, transparent, #000 2% 98%, transparent),
     linear-gradient(to bottom, transparent, #000 4% 96%, transparent);
   mask-composite: intersect;
 }
 
+@property --atelier-reveal-opening {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.atelier-home-reveal { display: none; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .atelier-home-reveal {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    background: url('/media/atelier/parchment.webp') repeat, #fae6ca;
+    mask-image: radial-gradient(circle farthest-corner at center,
+      transparent var(--atelier-reveal-opening), #000 calc(var(--atelier-reveal-opening) + 1px));
+    animation: atelier-home-cutout 1.5s both;
+  }
   .atelier-wordmark-reveal {
-    animation: atelier-wordmark-cutout .95s cubic-bezier(.2, .7, .24, 1) both;
+    animation: atelier-wordmark-cutout .58s cubic-bezier(.2, .7, .24, 1) both,
+      atelier-wordmark-out .22s .73s ease both;
+  }
+  .atelier-landing:focus-within .atelier-home-reveal {
+    display: none;
   }
 }
+
+@keyframes atelier-home-cutout {
+  0%, 62% { --atelier-reveal-opening: 0px; }
+  68% { --atelier-reveal-opening: .5rem; }
+  100% { --atelier-reveal-opening: 100%; visibility: hidden; }
+}
+
+@keyframes atelier-wordmark-out { to { opacity: 0; } }
 
 @keyframes atelier-wordmark-cutout {
   from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); transform: translateY(.3rem); }

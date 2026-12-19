@@ -7,6 +7,7 @@ import './landing-page.css';
 
 export default function EditorialLandingView({ onStartSelling, onBrowseCrafts, onDashboard, onLogout, onHome, user, language, setLanguage }) {
   const t = studioCopy(language);
+  const [showReveal, setShowReveal] = useState(true);
   const [slider, setSlider] = useState(50);
   const flow = [[Mic, t.speakTitle, t.speakCopy], [Camera, t.snapTitle, t.snapCopy], [ShoppingBag, t.sellTitle, t.sellCopy]];
   const crafts = [
@@ -14,12 +15,15 @@ export default function EditorialLandingView({ onStartSelling, onBrowseCrafts, o
     ['Woodcraft', 'wood-elephant.webp'], ['Ceramics', 'ceramic-bowls.webp'],
   ];
   return <div className="atelier atelier-landing">
+    {showReveal && <div className="atelier-home-reveal" aria-hidden="true"
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) setShowReveal(false); }}>
+      <img className="atelier-wordmark-reveal" src={atelierMedia + 'karigarbazaar-wordmark.webp'}
+        width="1140" height="242" alt="" fetchPriority="high" />
+    </div>}
     <AtelierHeader language={language} setLanguage={setLanguage} onHome={onHome} onBazaar={() => onBrowseCrafts()} onLogout={user ? onLogout : undefined} />
     <main className="atelier-content">
       <section className="atelier-landing-hero">
         <div>
-          <img className="atelier-wordmark-reveal" src={atelierMedia + 'karigarbazaar-wordmark.webp'}
-            width="1140" height="242" alt="KarigarBazaar" fetchPriority="high" />
           <p className="atelier-mission">{t.mission}</p>
           <h1>{t.hero}</h1>
           <p className="atelier-landing-description">{t.missionCopy}</p>
