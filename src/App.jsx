@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLenis } from 'lenis/react';
 import EditorialLandingView from './components/landing/EditorialLandingView';
 import { INITIAL_HERITAGE_PRODUCTS } from './data/heritageCatalog';
@@ -7,10 +7,14 @@ import { getLanguageMeta } from './i18n/languages';
 import { request } from './utils/api';
 import { stopSpeaking } from './utils/speechEngine';
 
+import { addCartItem, cartStorageKey, loadCart, removeCartItem, saveCart, updateCartQuantity } from './components/marketplace/cartStorage';
+
 const EditorialArtisanFlow = lazy(() => import('./components/studio/EditorialArtisanFlow'));
 const EditorialShopView = lazy(() => import('./components/marketplace/EditorialShopView'));
 const EditorialLoginPage = lazy(() => import('./components/auth/EditorialLoginPage'));
 const EditorialEnquireModal = lazy(() => import('./components/marketplace/EditorialEnquireModal'));
+const ProductDetailModal = lazy(() => import('./components/marketplace/ProductDetailModal'));
+const CartDrawer = lazy(() => import('./components/marketplace/CartDrawer'));
 const routes = { landing: '/', artisan: '/artisan', shop: '/shop', login: '/login', demo: '/demo', demoShop: '/demo/shop' };
 
 function routeFromUrl() {
@@ -28,13 +32,24 @@ export default function App() {
   const [products, setProducts] = useState(null);
   const [shopCategory, setShopCategory] = useState('All');
   const [enquiryItem, setEnquiryItem] = useState(null);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [carts, setCarts] = useState(() => ({
+    shop: loadCart(cartStorageKey('shop')),
+    demoShop: loadCart(cartStorageKey('demoShop')),
+  }));
   const [preferredRole, setPreferredRole] = useState('seller');
   const followUpEnquiry = useRef(null);
+  const followUpCart = useRef(false);
   const previousRoute = useRef(currentRoute);
   const lenis = useLenis();
   const user = session?.user;
   const isDemo = currentRoute === 'demo' || currentRoute === 'demoShop';
   const inShop = currentRoute === 'shop' || currentRoute === 'demoShop';
+  const cartBucket = isDemo ? 'demoShop' : 'shop';
+  const cartItems = carts[cartBucket];
+  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const overlayOpen = Boolean(enquiryItem || selectedProduct || cartOpen);
   const t = studioCopy(language);
 
   useEffect(() => {
@@ -70,10 +85,10 @@ export default function App() {
   }, [currentRoute, lenis]);
 
   useEffect(() => {
-    if (!lenis || !enquiryItem) return;
+    if (!lenis || !overlayOpen) return;
     lenis.stop();
     return () => lenis.start();
-  }, [lenis, enquiryItem]);
+  }, [lenis, overlayOpen]);
 
   useEffect(() => {
     localStorage.setItem('kb_v2_lang', language);
@@ -88,6 +103,8 @@ export default function App() {
       if (previousRoute.current === next) return;
       stopSpeaking();
       setEnquiryItem(null);
+      setSelectedProduct(null);
+      setCartOpen(false);
       setRoute(next);
     }
     window.addEventListener('popstate', browserNavigation);
@@ -103,11 +120,40 @@ export default function App() {
       return;
     }
     stopSpeaking();
+    setEnquiryItem(null);
+    setSelectedProduct(null);
+    setCartOpen(false);
     window.history.pushState(null, '', routes[route]);
     setRoute(route);
   }
 
   const closeEnquiry = useCallback(() => setEnquiryItem(null), []);
+  const closeDetail = useCallback(() => setSelectedProduct(null), []);
+  const closeCart = useCallback(() => setCartOpen(false), []);
+
+  const updateCart = useCallback((bucket, updater) => {
+    setCarts((current) => {
+      const next = updater(current[bucket]);
+      saveCart(cartStorageKey(bucket), next);
+      return { ...current, [bucket]: next };
+    });
+  }, []);
+
+  const handleAddToCart = useCallback((product, quantity = 1) => {
+    updateCart(cartBucket, (items) => addCartItem(items, product, quantity));
+  }, [cartBucket, updateCart]);
+
+  const handleUpdateCartQty = useCallback((id, quantity) => {
+    updateCart(cartBucket, (items) => updateCartQuantity(items, id, quantity));
+  }, [cartBucket, updateCart]);
+
+  const handleRemoveCartItem = useCallback((id) => {
+    updateCart(cartBucket, (items) => removeCartItem(items, id));
+  }, [cartBucket, updateCart]);
+
+  const handleClearCart = useCallback(() => {
+    updateCart(cartBucket, () => []);
+  }, [cartBucket, updateCart]);
   const sellerAvailable = user?.role === 'seller';
   const artisanRoute = (currentRoute === 'artisan' && sellerAvailable) || (currentRoute === 'demo' && demoAccount);
   const loginRoute = currentRoute === 'login' || (currentRoute === 'artisan' && session && !sellerAvailable);
@@ -120,9 +166,14 @@ export default function App() {
   function signIn(account) {
     setSession((old) => ({ ...old, user: account }));
     if (followUpEnquiry.current) {
-      setEnquiryItem(followUpEnquiry.current);
+      const pendingEnquiry = followUpEnquiry.current;
       followUpEnquiry.current = null;
       navigate('shop');
+      setEnquiryItem(pendingEnquiry);
+    } else if (followUpCart.current) {
+      followUpCart.current = false;
+      navigate('shop');
+      setCartOpen(true);
     } else {
       navigate(account.role === 'seller' ? 'artisan' : 'shop');
     }
@@ -182,13 +233,25 @@ export default function App() {
         }} />}
       {inShop && (!isDemo || demoAccount) && <EditorialShopView key={currentRoute}
         products={isDemo ? shopProducts : [...shopProducts, ...INITIAL_HERITAGE_PRODUCTS]}
-        onEnquire={setEnquiryItem} language={language} setLanguage={setLanguage} initialCategory={shopCategory}
+        cartItems={cartItems} cartCount={cartCount}
+        onSelectProduct={setSelectedProduct} onAddToCart={handleAddToCart} onOpenCart={() => setCartOpen(true)}
+        language={language} setLanguage={setLanguage} initialCategory={shopCategory}
         onSwitchToSeller={isDemo || sellerAvailable ? () => navigate(isDemo ? 'demo' : 'artisan') : undefined}
         onNavigateHome={() => navigate(isDemo ? 'demo' : 'landing')} onOpenLogin={() => login('buyer')}
         onLogout={isDemo ? exitDemo : logout} user={isDemo ? demoAccount : user} />}
       </Suspense>
     </div>
     <Suspense>
+      {selectedProduct && <ProductDetailModal key={selectedProduct.id} product={selectedProduct}
+        cartQuantity={cartItems.find((item) => item.id === selectedProduct.id)?.quantity || 0}
+        language={language} onClose={closeDetail} onAddToCart={handleAddToCart}
+        onBuyNow={(product, qty) => { handleAddToCart(product, qty); closeDetail(); setCartOpen(true); }}
+        onOpenCart={() => { closeDetail(); setCartOpen(true); }}
+        onEnquire={(product) => { closeDetail(); setEnquiryItem(product); }} />}
+      {cartOpen && <CartDrawer items={cartItems} language={language} user={isDemo ? demoAccount : user}
+        onClose={closeCart} onUpdateQty={handleUpdateCartQty} onRemove={handleRemoveCartItem}
+        onClear={handleClearCart}
+        onLogin={() => { followUpCart.current = true; closeCart(); login('buyer'); }} />}
       {enquiryItem && <EditorialEnquireModal key={enquiryItem.id} item={enquiryItem} language={language}
         user={isDemo ? demoAccount : user} onClose={closeEnquiry}
         onLogin={() => { followUpEnquiry.current = enquiryItem; closeEnquiry(); login('buyer'); }} />}

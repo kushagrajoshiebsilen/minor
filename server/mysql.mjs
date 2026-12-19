@@ -20,6 +20,11 @@ const definitions = [
     details TEXT NOT NULL, created VARCHAR(32) NOT NULL, delivered VARCHAR(32),
     INDEX (seller, created), FOREIGN KEY (listing) REFERENCES listings(id),
     FOREIGN KEY (seller) REFERENCES accounts(id), FOREIGN KEY (buyer) REFERENCES accounts(id)`],
+  ['catalog_orders', ['id', 'listing', 'buyer', 'status', 'details', 'created'], `
+    id VARCHAR(12) PRIMARY KEY, listing VARCHAR(64) NOT NULL,
+    buyer INT UNSIGNED NOT NULL, status VARCHAR(12) NOT NULL,
+    details TEXT NOT NULL, created VARCHAR(32) NOT NULL,
+    INDEX (buyer, created), FOREIGN KEY (buyer) REFERENCES accounts(id)`],
 ];
 
 async function migrate(pool, file) {

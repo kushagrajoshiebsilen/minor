@@ -1,4 +1,4 @@
-﻿import {
+import {
   ArrowRight, BarChart3, Bell, Box, Check, ChevronDown, Headset, Home, Languages, LogOut, Search, ShoppingBag, Store, UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -9,7 +9,7 @@ import './atelier-pages.css';
 
 export const atelierMedia = `${import.meta.env.BASE_URL}media/atelier/`;
 
-export function AtelierHeader({ active, language, setLanguage, onNavigate, onSearch, onPending, onBazaar, onLogout, onHome, pending }) {
+export function AtelierHeader({ active, language, setLanguage, onNavigate, onSearch, onPending, onBazaar, onCart, cartCount = 0, onLogout, onHome, pending }) {
   const t = studioCopy(language);
   const [menu, setMenu] = useState(null);
   const [languagesOpen, setLanguagesOpen] = useState(true);
@@ -65,6 +65,11 @@ export function AtelierHeader({ active, language, setLanguage, onNavigate, onSea
         onClick={() => setMenu(menu === 'search' ? null : 'search')}><Search aria-hidden="true" /></button>}
       {onPending && <button type="button" className={pending ? 'atelier-bell' : undefined} aria-label={t.pendingOrders} onClick={() => action(onPending)}>
         <Bell aria-hidden="true" />
+      </button>}
+      {onCart && <button type="button" className="atelier-cart-btn" aria-label={cartCount > 0 ? `${t.cart} (${cartCount})` : t.cart}
+        onClick={() => action(onCart)}>
+        <ShoppingBag aria-hidden="true" />
+        {cartCount > 0 && <span className="atelier-cart-badge" aria-hidden="true">{cartCount > 99 ? '99+' : cartCount}</span>}
       </button>}
       <button ref={accountButton} type="button" className="atelier-account" aria-label={t.account}
         aria-expanded={menu === 'account'} onClick={() => setMenu(menu === 'account' ? null : 'account')}>

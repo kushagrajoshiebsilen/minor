@@ -4,8 +4,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { INITIAL_HERITAGE_PRODUCTS } from '../src/data/heritageCatalog.js';
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages.js';
 import { sampleListings, sampleOrders, sampleProfile } from './sampleWorkshop.mjs';
+
+const heritageById = new Map(INITIAL_HERITAGE_PRODUCTS.map((item) => [item.id, item]));
 
 const derive = promisify(scrypt);
 const week = 604_800;
@@ -54,6 +57,12 @@ function initializeStorage(file) {
       status TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL, delivered TEXT
     );
     CREATE INDEX IF NOT EXISTS orders_seller ON orders(seller);
+    CREATE TABLE IF NOT EXISTS catalog_orders (
+      id TEXT PRIMARY KEY, listing TEXT NOT NULL,
+      buyer INTEGER NOT NULL REFERENCES accounts(id),
+      status TEXT NOT NULL, details TEXT NOT NULL, created TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS catalog_orders_buyer ON catalog_orders(buyer);
   `);
   const columns = database.prepare('PRAGMA table_info(accounts)').all();
   if (!columns.some(({ name }) => name === 'google_sub')) database.exec('ALTER TABLE accounts ADD COLUMN google_sub TEXT');
@@ -339,4 +348,56 @@ export async function updateOrder(user, id, status) {
     .run(status, status === 'Delivered' ? new Date().toISOString() : null, id, user.id, from);
   if (!result.changes) throw fault(409, 'Order status could not change');
   return getOrders(user);
+}
+
+export async function placeCatalogOrder(user, body) {
+  const database = storage();
+  const product = heritageById.get(field(body.listing, 64));
+  if (!product) throw fault(404, 'Craft not available');
+  const quantity = Number(body.quantity);
+  const name = field(body.name, 120);
+  const contact = field(body.contact, 150);
+  const note = field(body.note, 1200);
+  if (!name || !contact || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+    throw fault(400, 'Invalid order details');
+  }
+  const id = reference('catalog-order', user.id, body.requestKey, 12).toUpperCase();
+  const created = new Date().toISOString();
+  const details = {
+    title: product.name,
+    quantity,
+    amount: quantity * product.price,
+    name,
+    contact,
+    note,
+    artisanName: product.artisanName || '',
+    location: product.location || '',
+    image: product.image || '',
+  };
+  const inserted = await database.prepare(insertSql(database, 'INSERT INTO catalog_orders VALUES (?,?,?,?,?,?)'))
+    .run(id, product.id, user.id, 'Confirmed', JSON.stringify(details), created);
+  if (!inserted.changes && !await database.prepare('SELECT id FROM catalog_orders WHERE id=? AND buyer=? AND listing=?').get(id, user.id, product.id)) {
+    throw fault(409, 'Order reference already used');
+  }
+  return { id, listing: product.id, status: 'Confirmed', source: 'catalog', ...details, created };
+}
+
+export async function getBuyerOrders(user) {
+  const database = storage();
+  const [liveRows, catalogRows] = await Promise.all([
+    database.prepare('SELECT id,listing,status,details,created,delivered FROM orders WHERE buyer=? ORDER BY created DESC').all(user.id),
+    database.prepare('SELECT id,listing,status,details,created FROM catalog_orders WHERE buyer=? ORDER BY created DESC').all(user.id),
+  ]);
+  const live = liveRows.map(({ details, ...row }) => ({
+    ...row,
+    ...JSON.parse(details),
+    image: listingImage(row.listing),
+    source: 'live',
+  }));
+  const catalogue = catalogRows.map(({ details, ...row }) => ({
+    ...row,
+    ...JSON.parse(details),
+    source: 'catalog',
+  }));
+  return [...live, ...catalogue].sort((a, b) => (b.created || '').localeCompare(a.created || ''));
 }

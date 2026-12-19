@@ -5,7 +5,7 @@ import { chat, draft, imageTypes, mediaData, synthesize, transcribe } from './pr
 import { googleAuth, googleIdentity } from './google.mjs';
 import { mysqlStorage } from './mysql.mjs';
 import {
-  authenticate, catalog, checkDatabase, currentAccount, deleteListing, demoBuyer, fault, getOrders, inDatabase, inDemoStorage, listingPhoto, logout, placeEnquiry,
+  authenticate, catalog, checkDatabase, currentAccount, deleteListing, demoBuyer, fault, getBuyerOrders, getOrders, inDatabase, inDemoStorage, listingPhoto, logout, placeCatalogOrder, placeEnquiry,
   requireAccount, saveListing, updateOrder, updateProfile,
 } from './store.mjs';
 
@@ -187,6 +187,15 @@ export function apiMiddleware(env) {
           const user = demoBuyer() || await requireAccount(req);
           throttle(req, 'enquiry', 15, 60_000);
           return reply(res, await placeEnquiry(user, await body(req)), 201);
+        }
+        if (req.method === 'POST' && path === '/api/catalog-orders') {
+          const user = demoBuyer() || await requireAccount(req);
+          throttle(req, 'catalog-order', 20, 60_000);
+          return reply(res, await placeCatalogOrder(user, await body(req)), 201);
+        }
+        if (isGet && path === '/api/buyer/orders') {
+          const user = demoBuyer() || await requireAccount(req);
+          return reply(res, await getBuyerOrders(user));
         }
         if (req.method === 'PATCH' && orderId) {
           const user = await requireAccount(req, 'seller');
