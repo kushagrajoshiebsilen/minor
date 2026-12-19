@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Camera, Mic, ShoppingBag, Volume2 } from 'lucide-react';
 import { studioCopy } from '../../i18n/studio';
 import { speakText } from '../../utils/speechEngine';
@@ -7,18 +7,27 @@ import './landing-page.css';
 
 export default function EditorialLandingView({ onStartSelling, onBrowseCrafts, onDashboard, onLogout, onHome, user, language, setLanguage }) {
   const t = studioCopy(language);
-  const [showReveal, setShowReveal] = useState(true);
+  const [intro, setIntro] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'video');
+  useEffect(() => {
+    if (intro !== 'video') return;
+    const timeout = window.setTimeout(() => setIntro('reveal'), 14_000);
+    return () => window.clearTimeout(timeout);
+  }, [intro]);
   const [slider, setSlider] = useState(50);
   const flow = [[Mic, t.speakTitle, t.speakCopy], [Camera, t.snapTitle, t.snapCopy], [ShoppingBag, t.sellTitle, t.sellCopy]];
   const crafts = [
     ['Pottery', 'terracotta.webp'], ['Textiles', 'kantha.webp'],
     ['Woodcraft', 'wood-elephant.webp'], ['Ceramics', 'ceramic-bowls.webp'],
   ];
-  return <div className="atelier atelier-landing">
-    {showReveal && <div className="atelier-home-reveal" aria-hidden="true"
-      onAnimationEnd={(event) => { if (event.target === event.currentTarget) setShowReveal(false); }}>
-      <img className="atelier-wordmark-reveal" src={atelierMedia + 'karigarbazaar-wordmark.webp'}
-        width="1140" height="242" alt="" fetchPriority="high" />
+  return <div className="atelier atelier-landing" onFocus={(event) => {
+    if (!event.target.closest('.atelier-home-reveal')) setIntro('done');
+  }}>
+    {intro !== 'done' && <div className={`atelier-home-reveal ${intro === 'reveal' ? 'is-opening' : ''}`}
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) setIntro('done'); }}>
+      <video src={atelierMedia + 'karigarbazaar-logo-intro.mp4'} aria-hidden="true" autoPlay muted playsInline
+        onEnded={() => setIntro('reveal')} onError={() => setIntro('reveal')} />
+      {intro === 'video' && <button type="button" className="atelier-button atelier-intro-skip"
+        onClick={() => setIntro('done')}>{t.skipIntro}<ArrowRight aria-hidden="true" /></button>}
     </div>}
     <AtelierHeader language={language} setLanguage={setLanguage} onHome={onHome} onBazaar={() => onBrowseCrafts()} onLogout={user ? onLogout : undefined} />
     <main className="atelier-content">
