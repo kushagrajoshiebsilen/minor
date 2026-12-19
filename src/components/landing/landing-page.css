@@ -41,6 +41,29 @@
   max-width: min(55%, 42rem);
 }
 
+.atelier-wordmark-reveal {
+  display: block;
+  width: min(100%, 29rem);
+  height: auto;
+  margin-bottom: .8rem;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, #000 2% 98%, transparent),
+    linear-gradient(to bottom, transparent, #000 4% 96%, transparent);
+  mask-composite: intersect;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atelier-wordmark-reveal {
+    animation: atelier-wordmark-cutout .95s cubic-bezier(.2, .7, .24, 1) both;
+  }
+}
+
+@keyframes atelier-wordmark-cutout {
+  from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); transform: translateY(.3rem); }
+  45% { clip-path: polygon(0 0, 63% 0, 48% 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transform: translateY(0); }
+}
+
 .atelier-landing-hero h1 {
   color: var(--wine);
   font: 650 clamp(2.8rem, 5.45vw, 4.8rem)/1.01 var(--serif);

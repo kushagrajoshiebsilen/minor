@@ -18,6 +18,8 @@ export default function EditorialLandingView({ onStartSelling, onBrowseCrafts, o
     <main className="atelier-content">
       <section className="atelier-landing-hero">
         <div>
+          <img className="atelier-wordmark-reveal" src={atelierMedia + 'karigarbazaar-wordmark.webp'}
+            width="1140" height="242" alt="KarigarBazaar" fetchPriority="high" />
           <p className="atelier-mission">{t.mission}</p>
           <h1>{t.hero}</h1>
           <p className="atelier-landing-description">{t.missionCopy}</p>
