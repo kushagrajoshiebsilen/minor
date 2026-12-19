@@ -1,6 +1,5 @@
 ﻿import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLenis } from 'lenis/react';
-import EditorialIntroSplash from './components/landing/EditorialIntroSplash';
 import EditorialLandingView from './components/landing/EditorialLandingView';
 import { INITIAL_HERITAGE_PRODUCTS } from './data/heritageCatalog';
 import { studioCopy } from './i18n/studio';
@@ -21,7 +20,6 @@ function routeFromUrl() {
 
 export default function App() {
   const [currentRoute, setRoute] = useState(routeFromUrl);
-  const [showIntro, setShowIntro] = useState(() => routeFromUrl() === 'landing');
   const [language, setLanguage] = useState(() => getLanguageMeta(localStorage.getItem('kb_v2_lang')).code);
   const [session, setSession] = useState(null);
   const [demoAccount, setDemoAccount] = useState(null);
@@ -32,7 +30,6 @@ export default function App() {
   const [enquiryItem, setEnquiryItem] = useState(null);
   const [preferredRole, setPreferredRole] = useState('seller');
   const followUpEnquiry = useRef(null);
-  const siteRef = useRef(null);
   const previousRoute = useRef(currentRoute);
   const lenis = useLenis();
   const user = session?.user;
@@ -91,7 +88,6 @@ export default function App() {
       if (previousRoute.current === next) return;
       stopSpeaking();
       setEnquiryItem(null);
-      setShowIntro(false);
       setRoute(next);
     }
     window.addEventListener('popstate', browserNavigation);
@@ -100,11 +96,13 @@ export default function App() {
 
   function navigate(route) {
     if (route === currentRoute) {
-      if (route === 'landing') lenis?.scrollTo(siteRef.current);
+      if (route === 'landing') {
+        if (lenis) lenis.scrollTo(0);
+        else window.scrollTo(0, 0);
+      }
       return;
     }
     stopSpeaking();
-    setShowIntro(false);
     window.history.pushState(null, '', routes[route]);
     setRoute(route);
   }
@@ -159,8 +157,7 @@ export default function App() {
   const shopProducts = products?.route === currentRoute ? products.items : [];
 
   return <div>
-    {showIntro && currentRoute === 'landing' && <EditorialIntroSplash language={language} landingRef={siteRef} onUnavailable={() => setShowIntro(false)} />}
-    <div ref={siteRef} tabIndex={-1} className="site-shell min-h-screen flex flex-col font-body">
+    <div className="site-shell min-h-screen flex flex-col font-body">
       {currentRoute === 'landing' && (
         <EditorialLandingView onStartSelling={() => sellerAvailable ? navigate('artisan') : login()}
           onBrowseCrafts={(category = 'All') => { setShopCategory(category); navigate('shop'); }}

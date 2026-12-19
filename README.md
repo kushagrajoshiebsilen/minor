@@ -47,7 +47,7 @@ The application uses SQLite at `data/karigar.sqlite` by default. Put `KARIGAR_DA
 
 Deploy the project as a single service with `railway.json`. Attach one persistent volume at `/data` before deploying, then generate a public HTTPS domain for the service. The server stores `karigar.sqlite` on the mounted volume and checks that the database opens at `/api/health`. The hosted database starts empty. The demo creates its own sample data. Set any speech and assistant provider keys in the service's environment variables.
 
-15 interface languages are available, including Urdu in right-to-left layout. Speech relies on the configured providers or a compatible browser voice. The form stays available when a speech provider or browser permission is unavailable. The opening film uses Lenis and respects the device’s reduced-motion setting. Phones and devices requesting reduced data load a smaller version of the scroll clip.
+15 interface languages are available, including right-to-left Urdu text. Speech relies on the configured providers or a compatible browser voice. The form stays available when a speech provider or browser permission is unavailable.
 
 ### Google sign-in
 
