@@ -43,12 +43,9 @@
 
 .atelier-wordmark-reveal {
   display: block;
-  width: min(75vw, 36rem);
+  width: min(90vw, 72rem);
   height: auto;
-  mix-blend-mode: multiply;
-  mask-image: linear-gradient(to right, transparent, #000 2% 98%, transparent),
-    linear-gradient(to bottom, transparent, #000 4% 96%, transparent);
-  mask-composite: intersect;
+  filter: drop-shadow(0 .6rem .5rem #5a230d24);
 }
 
 .atelier-home-reveal { display: none; }
@@ -62,11 +59,11 @@
     z-index: 1000;
     pointer-events: none;
     background: url('/media/atelier/parchment.webp') repeat, #fae6ca;
-    animation: atelier-home-cutout 1.5s both;
+    animation: atelier-home-cutout 2s cubic-bezier(.55, .04, .25, 1) both;
   }
   .atelier-wordmark-reveal {
-    animation: atelier-wordmark-cutout .58s cubic-bezier(.2, .7, .24, 1) both,
-      atelier-wordmark-out .22s .73s ease both;
+    animation: atelier-wordmark-cutout .9s cubic-bezier(.18, .7, .24, 1) both,
+      atelier-wordmark-out .38s 1.05s cubic-bezier(.6, 0, .8, .4) both;
   }
   .atelier-landing:focus-within .atelier-home-reveal {
     display: none;
@@ -74,13 +71,17 @@
 }
 
 @keyframes atelier-home-cutout {
-  0%, 56% {
+  0%, 57% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
       50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%);
   }
-  73% {
+  72% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-      32% 34%, 68% 34%, 68% 66%, 32% 66%, 32% 34%);
+      34% 34%, 68% 37%, 66% 67%, 32% 64%, 34% 34%);
+  }
+  85% {
+    clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+      14% 16%, 86% 16%, 86% 84%, 14% 84%, 14% 16%);
   }
   100% {
     clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
@@ -89,11 +90,12 @@
   }
 }
 
-@keyframes atelier-wordmark-out { to { opacity: 0; } }
+@keyframes atelier-wordmark-out { to { opacity: 0; scale: 1.07; translate: 0 -.7rem; } }
 
 @keyframes atelier-wordmark-cutout {
-  from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); transform: translateY(.3rem); }
-  45% { clip-path: polygon(0 0, 63% 0, 48% 100%, 0 100%); }
+  from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); transform: translateY(1rem) scale(.92); }
+  55% { clip-path: polygon(0 0, 67% 0, 43% 100%, 0 100%); }
+  82% { clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); }
   to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transform: translateY(0); }
 }
 
